@@ -351,6 +351,87 @@ class CoreChecks(unittest.TestCase):
             Test.timers[2].callback(); assert(Test.timerRuns == 1)
         ''')
 
+    def test_viewport_panels_and_world_restore(self):
+        self.login()
+        self.run_lua('''
+            local p=NemUI.Profiles
+            assert(p:SetModuleOptions("viewport", {top={size=5}, bottom={size=15}, left={size=10}, right={size=4}, resizeWorld=true}))
+            assert(p:SetModuleEnabled("viewport", true))
+            local module=NemUI.Modules.registry.viewport
+            assert(module.panels.bottom:GetHeight() == 162)
+            assert(module.panels.left:GetWidth() == 192)
+            assert(NemUI.Layout.insets.right == 76.8)
+            local _, relative, _, x, y=WorldFrame:GetPoint(1)
+            assert(relative == nil and x == 192 and y == -54)
+            assert(p:SetModuleEnabled("viewport", false))
+            local _, restored, _, rx, ry=WorldFrame:GetPoint(1)
+            assert(restored == nil and rx == 0 and ry == 0)
+            assert(NemUI.Layout.insets.bottom == 0 and not module.panels.bottom:IsShown())
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_viewport_cinematic_and_edit_mode_suspend_and_resume(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleOption("viewport", "resizeWorld", true))
+            assert(NemUI.Profiles:SetModuleEnabled("viewport", true))
+            local v=NemUI.Modules.registry.viewport
+            Test:Fire("CINEMATIC_START")
+            assert(not v.panels.bottom:IsShown() and NemUI.Layout.insets.bottom == 0)
+            local _, _, _, _, y=WorldFrame:GetPoint(2); assert(y == 0)
+            Test:Fire("CINEMATIC_STOP"); assert(v.panels.bottom:IsShown())
+            Test.editMode=true; EventRegistry:TriggerEvent("EditMode.Enter")
+            assert(not v.panels.bottom:IsShown())
+            Test.editMode=false; EventRegistry:TriggerEvent("EditMode.Exit")
+            assert(v.panels.bottom:IsShown() and #NemUI.errors == 0)
+        ''')
+
+    def test_viewport_combat_failure_defers_restoration(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleOption("viewport", "resizeWorld", true))
+            assert(NemUI.Profiles:SetModuleEnabled("viewport", true))
+            Test.combat=true
+            NemUI.Modules:Fail(NemUI.Modules.registry.viewport,"fixture")
+            local _, _, _, _, y=WorldFrame:GetPoint(2); assert(y > 0)
+            assert(NemUI.Layout.restores.viewport)
+            Test.combat=false; Test:Fire("PLAYER_REGEN_ENABLED")
+            local _, _, _, _, restored=WorldFrame:GetPoint(2); assert(restored == 0)
+            assert(not next(NemUI.Layout.restores))
+        ''')
+
+    def test_viewport_validates_nested_overrides_and_texture_fallback(self):
+        self.login()
+        self.run_lua('''
+            local p=NemUI.Profiles
+            assert(p:SetModuleOptions("viewport", {bottom={size=18, r=0.5}}))
+            assert(p:SetScope("character"))
+            assert(p:SetModuleOptions("viewport", {bottom={opacity=0.4,texture="missing-texture"}}))
+            assert(NemUI.profile.modules.viewport.options.bottom.size == 18)
+            assert(not p:SetModuleOptions("viewport", {bottom={size=80}}))
+            assert(NemUI.profile.modules.viewport.options.bottom.size == 18)
+            assert(p:SetModuleEnabled("viewport",true))
+            local fill=NemUI.Modules.registry.viewport.panels.bottom.fill
+            assert(fill.texture == "Interface/Buttons/WHITE8X8" and fill.vertexColor[4] == 0.4)
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_viewport_scale_conversion_and_conflict_guard(self):
+        self.login()
+        self.run_lua('''
+            Test.loadedAddons.SunnArt=true
+            assert(NemUI.Profiles:SetModuleEnabled("viewport", true))
+            assert(NemUI.Modules.registry.viewport.status == "blocked")
+            assert(WorldFrame:GetPoint(1) == "TOPLEFT")
+            Test.loadedAddons.SunnArt=false; UIParent:SetScale(0.5)
+            assert(NemUI.Profiles:SetModuleOption("viewport", "resizeWorld", true))
+            local _, relative, _, _, y=WorldFrame:GetPoint(2)
+            assert(relative == nil and math.abs(y - 64.8) < 0.001)
+            UIParent:SetSize(2560,1440); Test:Fire("DISPLAY_SIZE_CHANGED")
+            assert(NemUI.Layout.insets.bottom == 172.8)
+            assert(#NemUI.errors == 0)
+        ''')
+
 
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0], *remaining], verbosity=2)

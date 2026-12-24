@@ -1,6 +1,6 @@
 -- Small behavioral mock: these tests do not claim to emulate rendering or taint.
 Test = {frames = {}, timers = {}, messages = {}, errors = {}, combat = false,
-    name = "Neiwa", realm = "Zul'jin", specID = 71, specName = "Arms"}
+    name = "Neiwa", realm = "Zul'jin", specID = 71, specName = "Arms", loadedAddons = {}}
 SlashCmdList = {}
 UISpecialFrames = {}
 ChatFontNormal = {}
@@ -48,8 +48,18 @@ function Frame:SetWidth(width) self.width = width end
 function Frame:SetHeight(height) self.height = height end
 function Frame:GetWidth() return self.width or 100 end
 function Frame:GetHeight() return self.height or 100 end
-function Frame:SetPoint(...) self.point = {...} end
-function Frame:ClearAllPoints() self.point = nil end
+function Frame:SetPoint(point, relative, relativePoint, x, y)
+    if type(relative) == "number" then x, y, relative, relativePoint = relative, relativePoint, self.parent, point end
+    if relative == nil then relative = self.parent end
+    relativePoint, x, y = relativePoint or point, x or 0, y or 0
+    self.points = self.points or {}
+    for i = #self.points, 1, -1 do if self.points[i][1] == point then table.remove(self.points, i) end end
+    self.point = {point, relative, relativePoint, x, y}
+    self.points[#self.points + 1] = self.point
+end
+function Frame:GetPoint(index) return unpack((self.points or {})[index or 1] or {}, 1, 5) end
+function Frame:GetNumPoints() return #(self.points or {}) end
+function Frame:ClearAllPoints() self.point, self.points = nil, {} end
 function Frame:SetFrameStrata(strata) self.strata = strata end
 function Frame:SetFrameLevel(level) self.level = level end
 function Frame:GetFrameLevel() return self.level or 1 end
@@ -65,7 +75,19 @@ function Frame:RegisterForClicks(...) self.clickButtons = {...} end
 function Frame:StartMoving() self.moving = true end
 function Frame:StopMovingOrSizing() self.moving = false end
 function Frame:SetScale(value) self.scale = value end
-function Frame:GetEffectiveScale() return self.scale or 1 end
+function Frame:GetScale() return self.scale or 1 end
+function Frame:GetEffectiveScale() return (self.scale or 1) * (self.parent and self.parent:GetEffectiveScale() or 1) end
+function Frame:GetParent() return self.parent end
+function Frame:SetParent(parent) self.parent = parent end
+function Frame:GetAlpha() return self.alpha or 1 end
+function Frame:GetScript(script) return self.scripts[script] end
+function Frame:GetLeft() return self.left or 0 end
+function Frame:GetBottom() return self.bottom or 0 end
+function Frame:SetAllPoints(frame)
+    self:ClearAllPoints()
+    self:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+    self:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+end
 function Frame:GetCenter() return 100, 100 end
 function Frame:SetJustifyH(value) self.justifyH = value end
 function Frame:SetJustifyV(value) self.justifyV = value end
@@ -94,6 +116,14 @@ function Frame:GetChecked() return self.checked == true end
 function Frame:CreateFontString(name, layer, template)
     return setmetatable({name = name, layer = layer, template = template, scripts = {}, shown = true}, {__index = Frame})
 end
+function Frame:CreateTexture(name, layer)
+    return setmetatable({name = name, layer = layer, scripts = {}, shown = true}, {__index = Frame})
+end
+function Frame:SetTexture(asset)
+    self.texture = asset
+    return asset ~= "missing-texture"
+end
+function Frame:SetVertexColor(...) self.vertexColor = {...} end
 function Frame:Click(button)
     if not self:IsEnabled() then return end
     if self.kind == "CheckButton" then self.checked = not self.checked end
@@ -113,6 +143,23 @@ UIParent = CreateFrame("Frame", "UIParent")
 UIParent:SetSize(1920, 1080)
 Minimap = CreateFrame("Frame", "Minimap", UIParent)
 Minimap:SetSize(160, 160)
+WorldFrame = CreateFrame("Frame", "WorldFrame")
+WorldFrame:SetSize(1920, 1080)
+WorldFrame:SetPoint("TOPLEFT", nil, "TOPLEFT", 0, 0)
+WorldFrame:SetPoint("BOTTOMRIGHT", nil, "BOTTOMRIGHT", 0, 0)
+EditModeManagerFrame = {IsEditModeActive = function() return Test.editMode == true end}
+EventRegistry = {callbacks = {}}
+function EventRegistry:RegisterCallback(event, callback, owner)
+    self.callbacks[event] = self.callbacks[event] or {}
+    self.callbacks[event][owner] = callback
+end
+function EventRegistry:UnregisterCallback(event, owner)
+    if self.callbacks[event] then self.callbacks[event][owner] = nil end
+end
+function EventRegistry:TriggerEvent(event, ...)
+    for owner, callback in pairs(self.callbacks[event] or {}) do callback(owner, ...) end
+end
+C_AddOns = {IsAddOnLoaded = function(name) return Test.loadedAddons[name] == true end}
 GameTooltip = {
     SetOwner = function(self, owner) self.owner = owner end,
     IsOwned = function(self, owner) return self.owner == owner end,

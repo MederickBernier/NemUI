@@ -44,3 +44,8 @@ NemUI.themes = {
     gold = {name = "Gold", r = 1, g = 0.77, b = 0.36},
 }
 NemUI.themeOrder = {"violet", "teal", "gold"}
+
+function NemUI:IsPlainNumber(value)
+    if issecretvalue and issecretvalue(value) then return false end
+    return type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
+end

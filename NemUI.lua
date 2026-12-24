@@ -1,7 +1,7 @@
 local addonName, NemUI = ...
 
 NemUI.name = addonName
-NemUI.version = "0.2.0-dev"
+NemUI.version = "0.3.0-dev"
 NemUI.initialized = false
 NemUI.ready = false
 NemUI.errors = {}
@@ -86,6 +86,7 @@ eventFrame:SetScript("OnEvent", function(self, event, loadedAddonName)
     elseif event == "PLAYER_SPECIALIZATION_CHANGED" then
         if loadedAddonName == "player" then NemUI:ApplyProfile("specialization-change") end
     elseif event == "PLAYER_REGEN_ENABLED" then
+        if NemUI.Layout then NemUI.Layout:FlushRestores() end
         if NemUI.pendingApply then NemUI:ApplyProfile("after-combat") end
         if NemUI.Options then NemUI.Options:Refresh() end
     elseif event == "PLAYER_REGEN_DISABLED" then

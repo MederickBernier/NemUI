@@ -149,6 +149,10 @@ function Modules:StartAll()
             for _, dep in ipairs(module.dependencies or {}) do
                 if not self.registry[dep] or not self.registry[dep].enabled then blocked = dep; break end
             end
+            if not blocked and module.CanEnable then
+                local allowed, message = module:CanEnable()
+                if not allowed then blocked = message or "unavailable" end
+            end
             if blocked then
                 module.status, module.blockedBy = "blocked", blocked
             else

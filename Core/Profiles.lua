@@ -240,18 +240,26 @@ function Profiles:SetModuleEnabled(id, enabled)
 end
 
 function Profiles:SetModuleOption(id, key, value)
+    return self:SetModuleOptions(id, {[key] = value})
+end
+
+-- Write related changes atomically, preserving sparse nested overrides.
+function Profiles:SetModuleOptions(id, patch)
+    local ok, err = NemUI:CanEdit()
+    if not ok then return false, err end
     local module = NemUI.Modules.registry[id]
-    if not module or not module.defaults or module.defaults[key] == nil then return false, "Unknown module option." end
-    if type(value) ~= type(module.defaults[key]) then return false, "Invalid module option type." end
-    if type(value) == "number" and (value ~= value or value == math.huge or value == -math.huge) then return false, "Invalid module number." end
+    if not module or type(patch) ~= "table" then return false, "Unknown module options." end
+    for key, value in pairs(patch) do
+        if not module.defaults or module.defaults[key] == nil then return false, "Unknown module option." end
+        if type(value) ~= type(module.defaults[key]) then return false, "Invalid module option type." end
+        if type(value) == "number" and not NemUI:IsPlainNumber(value) then return false, "Invalid module number." end
+    end
     if module.ValidateOptions then
         local options = NemUI:Copy(NemUI.profile.modules[id].options)
-        options[key] = value
+        NemUI:Merge(options, patch)
         local valid, validationError = module:ValidateOptions(options)
         if not valid then return false, validationError end
     end
-    local ok, err = NemUI:CanEdit()
-    if not ok then return false, err end
     local layer
     layer, err = self:GetLayer()
     if not layer then return false, err end
@@ -259,7 +267,7 @@ function Profiles:SetModuleOption(id, key, value)
     layer.modules[id] = layer.modules[id] or {}
     local entry = layer.modules[id]
     entry.options = entry.options or {}
-    entry.options[key] = NemUI:Copy(value)
+    NemUI:Merge(entry.options, patch)
     NemUI:ApplyProfile("module-option")
     return true
 end
