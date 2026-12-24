@@ -1466,6 +1466,10 @@ class MessengerChecks(unittest.TestCase):
             Test.alice=assert(NemUI.Messages:Player("Alice"))
         ''')
 
+    def enable(self):
+        self.login()
+        self.run_lua('assert(NemUI.Profiles:SetModuleEnabled("messenger",true)); Test.messenger=NemUI.Modules.registry.messenger')
+
     def test_messenger_identity_is_realm_qualified_and_battletag_separate(self):
         self.model()
         self.run_lua('''
@@ -1554,6 +1558,98 @@ class MessengerChecks(unittest.TestCase):
             NemUI.Messages.instances={}
             local restored=assert(NemUI.Messages:Open("Neiwa-Zul'jin",Test.chatOptions))
             assert(restored.conversations[Test.alice.key].messages[1].text == "PRIVATE_FIXTURE_SENTINEL")
+        ''')
+
+    def test_transport_deduplicates_line_ids_but_preserves_repeated_real_messages(self):
+        self.enable()
+        self.run_lua('''
+            Test:Whisper("CHAT_MSG_WHISPER","fixture","Alice",10)
+            Test:Whisper("CHAT_MSG_WHISPER","fixture","Alice",10)
+            Test:Whisper("CHAT_MSG_WHISPER","fixture","Alice",11)
+            local key=NemUI.Messages:Player("Alice").key
+            assert(#Test.messenger.model.conversations[key].messages == 2)
+            assert(Test.messenger.model:Unread() == 2 and #Test.whisperSends == 0 and #NemUI.errors == 0)
+        ''')
+
+    def test_send_waits_for_native_echo_preserves_new_draft_and_never_retries(self):
+        self.enable()
+        self.run_lua('''
+            local f=Test.messenger
+            local row=f.model:Ensure(assert(NemUI.Messages:Player("Alice")))
+            f.model:SetDraft(row.key,"fixture outgoing")
+            assert(f.transport:Send(row.key,row.draft)); assert(#row.messages == 0)
+            assert(not f.transport:Send(row.key,row.draft) and #Test.whisperSends == 1)
+            f.model:SetDraft(row.key,"new draft")
+            Test:Whisper("CHAT_MSG_WHISPER_INFORM","fixture outgoing","Alice",20)
+            assert(#row.messages == 1 and row.draft == "new draft" and not f.transport.pending[row.key])
+            Test:Advance(1); assert(f.transport:Send(row.key,"not confirmed"))
+            Test:Advance(9); assert(#Test.whisperSends == 2 and row.draft == "new draft")
+            assert(not f.transport.pending[row.key] and f.transport.status[row.key]:find("No confirmation",1,true))
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_synchronous_echo_is_not_lost_and_api_errors_do_not_log_private_text(self):
+        self.enable()
+        self.run_lua('''
+            local f=Test.messenger
+            local row=f.model:Ensure(assert(NemUI.Messages:Player("Alice")))
+            f.model:SetDraft(row.key,"fixture sync"); Test.syncEcho=true
+            assert(f.transport:Send(row.key,row.draft)); assert(#row.messages == 1 and row.draft == "")
+            Test.syncEcho=false; Test.sendError=true; Test:Advance(1)
+            f.model:SetDraft(row.key,"PRIVATE_SEND_SENTINEL")
+            assert(not f.transport:Send(row.key,row.draft))
+            assert(row.draft == "PRIVATE_SEND_SENTINEL" and not f.transport.pending[row.key])
+            for _,message in ipairs(Test.messages) do assert(not message:find("PRIVATE_SEND_SENTINEL",1,true)) end
+            for _,message in ipairs(Test.errors) do assert(not message:find("PRIVATE_SEND_SENTINEL",1,true)) end
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_battlenet_uses_current_presence_id_and_never_persists_real_names_or_ids(self):
+        self.enable()
+        self.run_lua('''
+            local f=Test.messenger
+            Test:Whisper("CHAT_MSG_BN_WHISPER","fixture bnet","PRIVATE_REAL_NAME",30,42)
+            local row=f.model.conversations["bnet:friend#1234"]
+            assert(row and row.label == "Friend#1234")
+            assert(f.transport:NativeReply(row.key) and Test.nativeReplies[1].kind == "bnet")
+            Test.bnFriends[1].bnetAccountID=77
+            assert(f.transport:Send(row.key,"fixture reply")); assert(Test.whisperSends[1].accountID == 77)
+            Test:Whisper("CHAT_MSG_BN_WHISPER_INFORM","fixture reply","PRIVATE_REAL_NAME",31,77)
+            assert(#row.messages == 2)
+            assert(NemUI.Profiles:SetModuleOption("messenger","persistHistory",true)); f.model:Save()
+            local saved=NemUIChatDB.characters[NemUI.Profiles.context.characterKey].conversations[row.key]
+            assert(saved.target == "Friend#1234" and saved.accountID == nil and saved.accountName == nil)
+            Test.bnFriends={}; Test:Advance(1)
+            assert(not f.transport:Send(row.key,"unavailable") and #Test.whisperSends == 1)
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_lockdown_secret_ignored_and_censored_data_fall_back_without_capture_or_replay(self):
+        self.enable()
+        self.run_lua('''
+            local f=Test.messenger
+            local restricted={}; issecretvalue=function(value) return value == restricted end
+            Test.chatLocked=true; Test:Whisper("CHAT_MSG_WHISPER",restricted,restricted,40)
+            assert(not next(f.model.conversations) and #Test.whisperSends == 0)
+            Test.chatLocked=false; Test:Whisper("CHAT_MSG_WHISPER",restricted,"Alice",41)
+            Test.ignoredPlayer="Alice-Zul'jin"; Test:Whisper("CHAT_MSG_WHISPER","ignored fixture","Alice",42)
+            Test.ignoredPlayer=nil; Test.censoredLine=43; Test:Whisper("CHAT_MSG_WHISPER","censored fixture","Alice",43)
+            assert(not next(f.model.conversations))
+            Test.censoredLine=nil; Test:Advance(2); Test:Whisper("CHAT_MSG_WHISPER","new accessible fixture","Alice",44)
+            assert(f.model:Unread() == 1 and #NemUI.errors == 0)
+        ''')
+
+    def test_sensitive_handler_failures_are_redacted_and_native_reply_only_opens_composer(self):
+        self.enable()
+        self.run_lua('''
+            local f=Test.messenger
+            local row=f.model:Ensure(assert(NemUI.Messages:Player("Alice")))
+            assert(f.transport:NativeReply(row.key)); assert(#Test.nativeReplies == 1 and #Test.whisperSends == 0)
+            f.model.Append=function() error("PRIVATE_EVENT_SENTINEL") end
+            Test:Whisper("CHAT_MSG_WHISPER","fixture","Alice",50)
+            assert(not f.enabled and f.status == "error")
+            for _,message in ipairs(Test.messages) do assert(not message:find("PRIVATE_EVENT_SENTINEL",1,true)) end
+            for _,message in ipairs(Test.errors) do assert(not message:find("PRIVATE_EVENT_SENTINEL",1,true)) end
         ''')
 
 
