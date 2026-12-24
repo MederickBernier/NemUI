@@ -129,6 +129,21 @@ SlashCmdList["NEMUI"] = function(message)
         if module.enabled then
             local ok,err=module:Guard(module.Toggle,module); if ok == false then NemUI:Print(err) end
         else NemUI.Options:OpenMessenger(); NemUI:Print("Enable Whisper messenger here to open conversations.") end
+    elseif command == "character" or command == "stats" or command == "gear" then
+        if not NemUI.ready then NemUI:Print("NemUI is not ready yet."); return end
+        local module=NemUI.Modules.registry.character
+        local settings=(message or ""):match("^%s*%S+%s+(%S+)") == "settings"
+        if not module.enabled or settings then
+            NemUI.Options:OpenCharacter()
+            if not module.enabled then NemUI:Print("Enable Character stats and gear here to open the panel.") end
+        else
+            local ok,err=module:Guard(function()
+                if command == "character" then return module:Toggle() end
+                module.desiredVisible=true; module:ApplyLayout(); module:SelectTab(command == "gear" and "gear" or "stats")
+                return true
+            end)
+            if ok == false then NemUI:Print(err) end
+        end
     elseif command == "tools" then
         if NemUI.ready then NemUI.Options:OpenTools() else NemUI:Print("NemUI is not ready yet.") end
     elseif command == "fish" then
@@ -159,7 +174,7 @@ SlashCmdList["NEMUI"] = function(message)
     elseif command == "version" then
         NemUI:Print("v" .. NemUI.version)
     elseif command == "help" then
-        NemUI:Print("/nemui opens settings. Also: messages, messenger, fish, tools, quests, tracker, status, version, help.")
+        NemUI:Print("/nemui opens settings. Also: character, stats, gear, messages, messenger, fish, tools, quests, tracker, status, version, help.")
     else
         NemUI:Print("Unknown command. Type /nemui help for available commands.")
     end

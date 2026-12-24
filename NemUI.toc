@@ -40,3 +40,4 @@ Options/Layout.lua
 Options/Quests.lua
 Options/Tools.lua
 Options/Messenger.lua
+Options/Character.lua

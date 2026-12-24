@@ -173,18 +173,22 @@ function C:Sets()
         local info=self:Call(api.GetEquipmentSetInfo,id)
         local name=self:Text(info[1]); local items=self:Call(api.GetItemIDs,id)[1]
         if name and self:Number(info[3]) == id and type(info[4]) == "boolean" then
-            local row={id=id,name=name,equipped=info[4],count=self:Number(info[5]),worn=self:Number(info[6]),bag=self:Number(info[7]),lost=self:Number(info[8])}
-            local signature={id,name,row.count,row.worn,row.bag,row.lost}
-            local valid=type(items) == "table"
-            for _,value in ipairs({info[5],info[6],info[7],info[8]}) do
+            local row={id=id,name=name,equipped=info[4],count=self:Number(info[5]),worn=self:Number(info[6]),bag=self:Number(info[7]),lost=self:Number(info[8]),ignored=self:Number(info[9])}
+            local ignored=self:Call(api.GetIgnoredSlots,id)[1]
+            local signature={id,name,row.count,row.worn,row.bag,row.lost,row.ignored}
+            local valid=type(items) == "table" and type(ignored) == "table"
+            for _,value in ipairs({info[5],info[6],info[7],info[8],info[9]}) do
                 if not self:Number(value) or value < 0 or value > 19 or value % 1 ~= 0 then valid=false end
             end
-            if not row.count or not row.worn or not row.bag or not row.lost then valid=false end
+            if not row.count or not row.worn or not row.bag or not row.lost or not row.ignored then valid=false end
             if valid then
                 for slot=1,19 do
                     local value=items[slot]
                     if not T:Plain(value) or (value ~= nil and not self:Number(value)) then valid=false; break end
                     signature[#signature+1]=value or 0
+                    local skip=ignored[slot]
+                    if not T:Plain(skip) or (skip ~= nil and type(skip) ~= "boolean") then valid=false; break end
+                    signature[#signature+1]=skip and 1 or 0
                 end
             end
             row.signature=valid and table.concat(signature,":") or nil

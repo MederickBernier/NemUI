@@ -58,7 +58,7 @@ class CoreChecks(unittest.TestCase):
             assert(NemUI.ready and not NemUI.Announcements and not NemUI.Modules.registry.announcements)
             NemUI.Options:Open()
             assert(not NemUI.Options.pages.announcements and not NemUI.Options.navigation.announcements)
-            local count=0; for _ in pairs(NemUI.Options.pages) do count=count+1 end; assert(count == 8)
+            local count=0; for _ in pairs(NemUI.Options.pages) do count=count+1 end; assert(count == 9)
             local exported=assert(NemUI.Profiles:Export())
             assert(NemUI.Profiles:Import("Previous settings",exported))
             local old=NemUIDB.profiles["Previous settings"].modules.announcements
@@ -2019,6 +2019,119 @@ class CharacterChecks(unittest.TestCase):
             assert(not Test.nativeCharacter); m.nativeButton:Click(); assert(Test.nativeCharacter == "PaperDollFrame")
             Test.combat=true; assert(not m:NativeCharacter()); Test.combat=false
             assert(#Test.equippedSets == 0 and #NemUI.errors == 0)
+        ''')
+
+    def test_character_commands_and_settings_enable_no_feature_or_equipment_action_implicitly(self):
+        self.login()
+        self.run_lua('''
+            SlashCmdList.NEMUI("character"); local o=NemUI.Options
+            assert(o.currentPage == "character" and not NemUI.Modules.registry.character.enabled)
+            o.characterEnabled:Click(); local m=NemUI.Modules.registry.character
+            assert(m.enabled and not m.window:IsVisible())
+            SlashCmdList.NEMUI("gear"); assert(m.window:IsVisible() and m.tab == "gear")
+            SlashCmdList.NEMUI("stats"); assert(m.window:IsVisible() and m.tab == "stats")
+            SlashCmdList.NEMUI("character"); assert(not m.window:IsShown())
+            SlashCmdList.NEMUI("character settings"); assert(o.currentPage == "character" and not m.window:IsShown())
+            assert(#Test.equippedSets == 0 and not Test.nativeCharacter and #NemUI.errors == 0)
+        ''')
+
+    def test_scoped_groups_order_layout_and_export_hold_preferences_only(self):
+        self.enable()
+        self.run_lua('''
+            local p=NemUI.Profiles; local o=NemUI.Options; o:OpenCharacter()
+            assert(o:MoveCharacterGroup(2,-1))
+            assert(NemUI.profile.modules.character.options.groupOrder[1] == "secondary")
+            assert(p:SetScope("character")); assert(p:SetModuleOptions("character",{fontSize=16,showEnhancements=false}))
+            assert(p:SetScope("specialization")); assert(p:SetModuleOptions("character",{autoRole=false,width=1100}))
+            local exported=assert(p:Export()); local m=Test.character; m:Toggle()
+            Test.items[1001].name="PRIVATE_GEAR_FIXTURE"; m:RefreshData()
+            assert(p:Export() == exported)
+            assert(p:Import("Character fixture",exported))
+            local options=NemUI.profile.modules.character.options
+            assert(options.fontSize == 16 and not options.showEnhancements and not options.autoRole and options.width == 1100)
+            assert(options.groupOrder[1] == "secondary" and #NemUI.errors == 0)
+        ''')
+
+    def test_invalid_character_options_are_atomic_and_combat_controls_are_read_only(self):
+        self.enable()
+        self.run_lua('''
+            local p=NemUI.Profiles; local before=assert(p:Export())
+            for _,patch in ipairs({{width=100},{fontSize=12.5},{showEnhancements="yes"},
+                {groupOrder={"attributes","attributes","defense","general"}},{groupOrder={[5]="general"}}}) do
+                assert(not p:SetModuleOptions("character",patch)); assert(p:Export() == before)
+            end
+            NemUI.Options:OpenCharacter(); Test.combat=true; Test:Fire("PLAYER_REGEN_DISABLED")
+            assert(not NemUI.Options.characterEnabled:IsEnabled() and not NemUI.Options.characterOrder[2].up:IsEnabled())
+            assert(not NemUI.Options.characterNative:IsEnabled() and #NemUI.errors == 0)
+        ''')
+
+    def test_small_bounds_scale_scroll_pages_and_cleanup_restore_native_access(self):
+        self.enable()
+        self.run_lua('''
+            local m=Test.character; m:Toggle()
+            UIParent:SetSize(900,650); NemUI.Layout:Refresh()
+            assert(m.window:GetScale() < 1 and m.window:GetWidth()*m.window:GetScale() <= 900)
+            m:SelectTab("gear"); assert(m.gearDetailScroll:GetHeight() > 0)
+            m:SelectTab("stats"); assert(m.statsContent:GetHeight() >= m.statsScroll:GetHeight())
+            UIParent:Hide(); assert(not m.window:IsVisible()); UIParent:Show(); assert(m.window:IsVisible())
+            assert(NemUI.Profiles:SetModuleEnabled("character",false))
+            assert(not m.window:IsShown() and not NemUI.Layout.members.character)
+            assert(m:NativeCharacter() and Test.nativeCharacter == "PaperDollFrame" and #NemUI.errors == 0)
+        ''')
+
+    def test_tooltip_modified_click_cursor_drop_and_reused_rows_use_current_items(self):
+        self.enable()
+        self.run_lua('''
+            local m=Test.character; m:Toggle(); m:SelectTab("gear")
+            local row=m.gearRows[1]
+            row:GetScript("OnEnter")(row); assert(GameTooltip.inventoryItem[2] == 1)
+            Test.modifiedClick=true; row:Click(); assert(Test.linkOpened == Test.items[1001].link)
+            Test.gear[1]=1003; Test.linkOpened=nil; row:Click(); assert(not Test.linkOpened)
+            Test.cursorLink=Test.items[1002].link; Test.cursorItem=true
+            m.compareInput:GetScript("OnReceiveDrag")(); assert(m.compareInput:GetText() == Test.items[1002].link and not Test.cursorItem)
+            assert(#Test.equippedSets == 0 and #NemUI.errors == 0)
+        ''')
+
+    def test_partial_character_window_failure_cleans_up_and_requires_reload(self):
+        self.login()
+        self.run_lua('''
+            local m=NemUI.Modules.registry.character
+            m.CreateWindow=function(module)
+                module.window=module:TrackFrame(CreateFrame("Frame",nil,UIParent))
+                error("PRIVATE_WINDOW_SENTINEL")
+            end
+            assert(NemUI.Profiles:SetModuleEnabled("character",true))
+            assert(m.status == "error" and not m.enabled and not m.window:IsShown() and not next(m.events))
+            for _,message in ipairs(Test.errors) do assert(not message:find("PRIVATE_WINDOW_SENTINEL",1,true)) end
+            NemUI:ApplyProfile("retry"); assert(m.status == "blocked" and not m.enabled and #Test.equippedSets == 0)
+        ''')
+
+    def test_changed_ignored_slots_and_unknown_set_capabilities_block_manual_equip(self):
+        self.enable()
+        self.run_lua('''
+            local m=Test.character; m:Toggle(); assert(m:SelectSet(m.snapshot.sets[2]))
+            Test.sets[0].ignored={[16]=true}
+            assert(not m:EquipSelected() and #Test.equippedSets == 0)
+            assert(m:SelectSet(m.snapshot.sets[2]))
+            local hidden={}; issecretvalue=function(value) return value == hidden end
+            C_EquipmentSet.CanUseEquipmentSets=function() return hidden end
+            assert(not m:EquipSelected())
+            C_EquipmentSet.GetIgnoredSlots=nil; m:RefreshData()
+            assert(not m:SelectSet(m.snapshot.sets[2]) and #Test.equippedSets == 0 and #NemUI.errors == 0)
+        ''')
+
+    def test_item_requests_are_coalesced_bounded_and_manual_refresh_can_retry(self):
+        self.enable()
+        self.run_lua('''
+            local m=Test.character; Test.items[1001].loaded=false; m:Toggle()
+            assert(#Test.itemRequests == 1)
+            for i=1,10 do Test:Fire("UNIT_STATS","player") end; Test:Advance(1)
+            assert(#Test.itemRequests == 1)
+            m.refreshButton:Click(); assert(#Test.itemRequests == 2)
+            for id=10000,10100 do m:LoadItem(id) end
+            local count=0; for _ in pairs(m.requests) do count=count+1 end; assert(count == 64 and #m.requestOrder == 64)
+            Test.items[1001].loaded=true; Test:Fire("ITEM_DATA_LOAD_RESULT",1001,true); Test:Advance(1)
+            assert(m.snapshot.gear.bySlot[1].state == "ready" and #Test.equippedSets == 0 and #NemUI.errors == 0)
         ''')
 
     def test_stats_keep_rating_percentage_and_native_averages_distinct(self):

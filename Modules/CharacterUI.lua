@@ -98,7 +98,8 @@ function m:RenderStats()
             if o[group] then
                 row(titles[group],"","",true)
                 for _,stat in ipairs(data[group]) do
-                    row(stat.label,C:Format(stat.value,stat.percent),stat.rating ~= nil and C:Format(stat.rating) or (group == "secondary" and "Unavailable" or ""))
+                    local value=stat.key == "movement" and C:Number(stat.value) and string.format("%.2f",stat.value) or C:Format(stat.value,stat.percent)
+                    row(stat.label,value,stat.rating ~= nil and C:Format(stat.rating) or (group == "secondary" and "Unavailable" or ""))
                 end
             end
         end
@@ -203,6 +204,8 @@ function m:RenderContents()
     if not self.window then return end
     local color=self:Accent(); self.window:SetBackdropBorderColor(color.r,color.g,color.b,1)
     self.window.title:SetTextColor(color.r,color.g,color.b)
+    local context=NemUI.Profiles.context
+    self.window.title:SetText(C:Display(context.characterName) .. " - " .. C:Display(context.specName or "No specialization"))
     local gear=self.snapshot and self.snapshot.gear
     self.summary:SetText(gear and ("Equipped average: " .. C:Format(gear.equipped) .. "   /   Native overall average: " .. C:Format(gear.average) .. "   /   PvP average: " .. C:Format(gear.pvp)) or "Current character data unavailable / updating")
     for key,b in pairs(self.tabs) do b:SetBackdropBorderColor(key == self.tab and color.r or 0.24,key == self.tab and color.g or 0.26,key == self.tab and color.b or 0.34,1) end
@@ -248,6 +251,9 @@ function m:CreateWindow()
         self.tabs[key]=button(window,entry[2],16+(i-1)*176,-76,164,function() self:SelectTab(key) end)
         local page=CreateFrame("Frame",nil,window); page:SetPoint("TOPLEFT",16,-116); self.pages[key]=page
     end
+    self.refreshButton=button(window,"Refresh",720,-76,120,function()
+        self.requests={}; self.requestOrder={}; self.comparison=nil; self.feedbackText=nil; self:RefreshData()
+    end)
     self.statsScroll,self.statsContent=U:Scroll(self.pages.stats,0); self.statsScroll:ClearAllPoints(); self.statsScroll:SetPoint("TOPLEFT",0,0)
     self.statRows={}; self.gearRows={}; self.setRows={}
     for i,entry in ipairs(C.slots) do

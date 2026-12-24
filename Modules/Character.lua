@@ -64,6 +64,11 @@ NemUI.Modules:Register("character",{
     RequestRefresh=function(self,event,unit)
         if event and event:sub(1,5) == "UNIT_" and (not T:Plain(unit) or unit ~= "player") then return end
         if event == "PLAYER_SPECIALIZATION_CHANGED" and (not T:Plain(unit) or unit ~= "player") then return end
+        if event == "ADDON_RESTRICTION_STATE_CHANGED" or event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_EQUIPMENT_CHANGED"
+            or event == "PLAYER_AVG_ITEM_LEVEL_UPDATE" or event == "PLAYER_SPECIALIZATION_CHANGED" or event == "PLAYER_TALENT_UPDATE"
+            or event == "UPDATE_SHAPESHIFT_FORM" or event == "UNIT_LEVEL" or event == "GET_ITEM_INFO_RECEIVED" or event == "ITEM_DATA_LOAD_RESULT" then
+            self.comparison=nil
+        end
         if event == "EQUIPMENT_SWAP_PENDING" then self.swapPending=true end
         if event == "EQUIPMENT_SWAP_FINISHED" then
             self.swapPending=false

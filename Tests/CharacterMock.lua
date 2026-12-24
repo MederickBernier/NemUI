@@ -64,8 +64,13 @@ C_EquipmentSet={
         local set=Test.sets[id]; if set then return set.name,123,id,set.bag == 0,2,set.worn,set.bag,set.lost,0 end
     end,
     GetItemIDs=function(id) return Test.sets[id] and Test.sets[id].items end,
+    GetIgnoredSlots=function(id) return Test.sets[id] and (Test.sets[id].ignored or {}) end,
     EquipmentSetContainsLockedItems=function() return Test.setLocked == true end,
     UseEquipmentSet=function(id) Test.equippedSets[#Test.equippedSets+1]=id; return not Test.rejectSet end,
 }
 function CursorHasItem() return Test.cursorItem == true end
 function ToggleCharacter(tab) Test.nativeCharacter=tab end
+function GetCursorInfo() if Test.cursorLink then return "item",1003,Test.cursorLink end end
+function ClearCursor() Test.cursorLink=nil; Test.cursorItem=false end
+function HandleModifiedItemClick(link) if Test.modifiedClick then Test.linkOpened=link end end
+function GameTooltip:SetInventoryItem(unit,slot) self.inventoryItem={unit,slot} end
