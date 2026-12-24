@@ -2227,5 +2227,74 @@ class CharacterChecks(unittest.TestCase):
         ''')
 
 
+class BagsChecks(unittest.TestCase):
+    run_lua = CoreChecks.run_lua
+    login = CoreChecks.login
+
+    def setUp(self):
+        CoreChecks.setUp(self)
+        self.lua.execute((ROOT / 'Tests/BagsMock.lua').read_text(encoding='utf-8'))
+        self.run_lua('Test.bagOptions={favorites={},lockedItems={},categoryOverrides={},categoryOrder=NemUI:Copy(NemUI.Bags.categories),showEmpty=true,sortView="slot"}')
+
+    def test_backpack_equipped_reagent_slots_and_free_space_are_bounded(self):
+        self.login()
+        self.run_lua('''
+            local b=NemUI.Bags; local s=b:Scan(Test.bagOptions)
+            assert(#s.bags == 6 and #s.items == 8 and s.total == 8 and s.free == 3 and s.complete)
+            assert(s.byKey["5:1"].reagent and s.byKey["5:1"].category == "reagents")
+            assert(s.byKey["0:2"].inSet and s.byKey["0:2"].level == 620 and s.byKey["0:2"].sourceKnown == false)
+            assert(s.byKey["0:4"].state == "empty" and s.byKey["0:4"].actionable)
+            Test.bagSizes[1]=129; s=b:Scan(Test.bagOptions); assert(not s.complete and not s.free)
+            assert(not b:ReadSlot(-1,1) and not b:ReadSlot(0,129) and not b:ReadSlot(0,0))
+        ''')
+
+    def test_unknown_secret_and_failed_reads_do_not_become_empty_slots(self):
+        self.login()
+        self.run_lua('''
+            local b=NemUI.Bags; local hidden={}; issecretvalue=function(value) return value == hidden end
+            Test.bags[0][1].stackCount=hidden
+            local s=b:Scan(Test.bagOptions); assert(s.byKey["0:1"].state == "unavailable" and not s.free)
+            C_Container.GetContainerItemInfo=function() error("PRIVATE_BAG_READ") end
+            s=b:Scan(Test.bagOptions); assert(not s.complete and s.byKey["0:4"].state == "unavailable")
+            assert(#Test.pickups == 0 and #Test.nativeClicks == 0 and #NemUI.errors == 0)
+        ''')
+
+    def test_fingerprints_reject_replaced_stacks_changed_counts_locks_and_missing_guids(self):
+        self.login()
+        self.run_lua('''
+            local b=NemUI.Bags; local before=b:ReadSlot(0,3); assert(b:Matches(before))
+            Test.bags[0][3].guid="Replacement"; assert(not b:Matches(before))
+            before=b:ReadSlot(0,3); Test.bags[0][3].stackCount=9; assert(not b:Matches(before))
+            before=b:ReadSlot(0,3); Test.bags[0][3].isLocked=true; assert(not b:Matches(before))
+            Test.bags[0][3].isLocked=false; Test.bags[0][3].guid=nil
+            assert(not b:ReadSlot(0,3).actionable)
+            local empty=b:ReadSlot(0,4); Test:BagItem(0,4,101); assert(not b:Matches(empty))
+        ''')
+
+    def test_display_categories_favorites_literal_search_quality_and_bag_filters_do_not_move_items(self):
+        self.login()
+        self.run_lua('''
+            local b,o=NemUI.Bags,Test.bagOptions
+            o.favorites["301"]=true; o.categoryOverrides["201"]="consumables"
+            local s=b:Scan(o); local rows=b:View(s,o,"[literal]","all",-1,-1)
+            assert(#rows == 1 and rows[1].id == 301 and rows[1].category == "favorites")
+            assert(s.byKey["0:2"].category == "consumables" and s.byKey["1:1"].category == "quest")
+            assert(#b:View(s,o,"","all",4,-1) == 1)
+            assert(#b:View(s,o,"","all",-1,5) == 2)
+            assert(#b:View(s,o,".*","all",-1,-1) == 0)
+            assert(#Test.pickups == 0 and Test.sorts == 0 and #Test.splits == 0)
+        ''')
+
+    def test_pending_metadata_and_collection_sources_keep_unknown_states(self):
+        self.login()
+        self.run_lua('''
+            local b=NemUI.Bags; Test.bagMeta[201].loading=true
+            local item=b:ReadSlot(0,2); assert(item.loading and item.name == "Fixture Armor" and not item.level)
+            C_TransmogCollection.GetItemInfo=function() return nil end
+            assert(b:ReadSlot(0,2).sourceKnown == nil)
+            Test.bagMeta[201].loading=false; assert(b:ReadSlot(0,2).level == 620)
+        ''')
+
+
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0], *remaining], verbosity=2)

@@ -23,6 +23,7 @@ NemUI.Modules:Register("vendor",{
             or not T:Plain(info.hasNoValue) or info.hasNoValue or T:Number(info.stackCount,0) < 1 then return end
         local o=self:GetOptions()
         if o.excludedItems[tostring(info.itemID)] then return end
+        if NemUI.Bags and NemUI.Bags:Protected(info.itemID) then return end
         if C_Container.GetContainerItemQuestInfo then
             local quest=C_Container.GetContainerItemQuestInfo(bag,slot)
             if quest and (not T:Plain(quest.isQuestItem) or quest.isQuestItem or quest.questID) then return end
