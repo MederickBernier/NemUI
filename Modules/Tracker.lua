@@ -43,6 +43,19 @@ NemUI.Modules:Register("tracker",{
                 return "Native tracker handles additional objective types."
             end
         end
+        if type(Quests.watched) ~= "table" then return "Native tracker handles objectives while quest coverage loads." end
+        for id in pairs(Quests.watched) do
+            if not T:ID(id) then return "Native quest-item coverage is unavailable." end
+            local index=C:Call(C_QuestLog and C_QuestLog.GetLogIndexForQuestID,id)
+            if not index.ok or index.secret then return "Native quest-item coverage is unavailable." end
+            if T:ID(index[1]) then
+                local complete=C:Call(C_QuestLog.ReadyForTurnIn,id)[1]
+                if type(complete) ~= "boolean" then return "Native quest-item coverage is unavailable." end
+                local shows=C:Call(QuestUtil and QuestUtil.QuestShowsItemByIndex,index[1],complete)[1]
+                if shows == true then return "Native tracker keeps quest-item controls available." end
+                if shows ~= false then return "Native quest-item coverage is unavailable." end
+            end
+        end
     end,
 
     ObserveNative=function(self,frame)

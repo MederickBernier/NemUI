@@ -119,7 +119,7 @@ function Options:BuildOverview(page)
         return NemUI.Profiles:SetGeneral("windowScale", math.min(1.25, math.floor((NemUI.profile.general.windowScale + 0.05) * 100 + 0.5) / 100))
     end, true)
     text(page, "Appearance changes use the editing scope shown above. Window scale fits your screen automatically.", 0, -364, 680)
-    text(page, "Layout, Quests, Tools, Messenger, Character and Bags have dedicated pages. New modules start off; enable them when ready.", 0, -424, 680)
+    text(page, "Enable the modules you want. Supported native controls use their NemUI replacement by default. Native fallback keeps unfinished features accessible.", 0, -424, 680)
 end
 
 function Options:BuildModules(page)

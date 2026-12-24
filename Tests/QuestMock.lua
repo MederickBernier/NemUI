@@ -48,6 +48,8 @@ Test.quests={
     [2003]={title="Distant world quest",mapID=200,world=true,timeLeft=4000,worldType=1,items={{name="Reward sword",count=1,itemID=555}},objectives={}},
 }
 Test.questLog={0,1001,1002,1003,1004}
+Test.questItems={}
+QuestUtil={QuestShowsItemByIndex=function(index) return Test.questItems[Test.questLog[index]] == true end}
 Test.questWatches={1001}; Test.worldWatches={2001}; Test.superQuest=0
 Test.mapQuests={
     [10]={{questID=2001,x=0.4,y=0.5}},

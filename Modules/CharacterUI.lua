@@ -21,8 +21,9 @@ end
 local function font(text,size) text:SetFont("Fonts/FRIZQT__.TTF",size,"") end
 
 function m:CanShow()
+    local access=self:CharacterAccess()
     return self.enabled and self.contentFits and not L:IsSuspended() and not NemUI.pendingApply
-        and self:CharacterAccess() ~= false
+        and (access == true or (access == nil and not self:GetOptions().nativeRouting))
         and (not self:GetOptions().hideInCombat or not NemUI:IsInCombat())
 end
 function m:Visible()

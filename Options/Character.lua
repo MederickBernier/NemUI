@@ -45,8 +45,9 @@ function O:BuildCharacter(page)
         local module=NemUI.Modules.registry.character
         return module:Guard(module.NativeCharacter,module)
     end)
-    self:Text(layout,"Use /nemui character to toggle the panel, /nemui stats or /nemui gear to open a specific view. /nemui character settings opens this page. The native character window and its key binding remain available. This separate panel scales down to fit the available area.",0,-264,680)
-    self.characterStatus=self:Text(layout,"",0,-350,680,"GameFontHighlightSmall")
+    self.characterRouting=self:OptionSwitch(layout,"character","nativeRouting","Replace native character controls",0,-246)
+    self:Text(layout,"The normal character key and micro-menu button open NemUI Gear when enabled. Reputation/Currencies and Native character remain available. /nemui character native bypasses replacement. Turn replacement off only for a standalone panel; saved key bindings stay unchanged.",0,-292,680)
+    self.characterStatus=self:Text(layout,"",0,-362,680,"GameFontHighlightSmall")
 
     local details=self.characterPages.details
     self:OptionSwitch(details,"character","attributes","Show attributes",0,0)
@@ -74,6 +75,7 @@ function O:RefreshCharacterOptions()
     local module=NemUI.Modules.registry.character
     local message=module.status == "blocked" and ("Blocked: " .. tostring(module.blockedBy))
         or (module.status == "error" and "Character panel error. Native character controls remain available.")
+        or (module.characterRoutingYielded and "Native character routing yielded to a later writer. Resolve ownership before enabling it again.")
         or (module.enabled and "Enabled. Stats, Gear, Compare items and Equipment sets are available in the panel." or "Off by default. Configure preferences, then enable when ready.")
     self.characterStatus:SetText(message)
     local editable=NemUI:CanEdit()

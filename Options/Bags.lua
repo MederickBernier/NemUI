@@ -32,9 +32,9 @@ function O:BuildBags(page)
     self:QuestStepper(layout,"bags","y","Position Y",350,-132,0,100,5,true)
     self:OptionSwitch(layout,"bags","locked","Lock header dragging",0,-178)
     self:OptionSwitch(layout,"bags","respectPanels","Keep clear of viewport panels",350,-178)
-    self.bagsRouting=self:OptionSwitch(layout,"bags","nativeRouting","Route native bag open/close (opt-in)",0,-212)
+    self.bagsRouting=self:OptionSwitch(layout,"bags","nativeRouting","Use NemUI for native bag controls",0,-212)
     self.bagsNative=self:Button(layout,"Open native bags",350,-212,302,function() local m=NemUI.Modules.registry.bags; return m:Guard(m.NativeBags,m) end)
-    self:Text(layout,"Use /nemui bags; middle-click an item for details/rules. Native routing is off by default, keeps saved keys unchanged and falls back in combat/bank contexts. NemUI bags hide in combat. Release other bag UI owners manually before enabling; their settings are not changed.",0,-264,680)
+    self:Text(layout,"Normal bag keys/buttons use NemUI by default when Bags is enabled. Middle-click an item for details/rules. Combat/bank fallback stays native; saved keys are unchanged. Turn routing off only for a standalone window. Release other bag UI owners manually; their settings are not changed.",0,-264,680)
     self.bagsStatus=self:Text(layout,"",0,-350,680,"GameFontHighlightSmall")
     local details=self.bagPages.details
     for i,entry in ipairs({{"showEmpty","Show empty drop slots"},{"showLevel","Available item levels"},{"showQuality","Quality borders / details"},{"showBinding","Available binding status"},
@@ -59,7 +59,7 @@ function O:RefreshBagsOptions()
     local m=NemUI.Modules.registry.bags
     self.bagsStatus:SetText(m.status == "blocked" and ("Blocked: " .. tostring(m.blockedBy))
         or (m.status == "error" and "Bags error; native controls remain available.")
-        or (m.routingYielded and "Native routing yielded to a later writer. Resolve ownership before opting in again.")
+        or (m.routingYielded and "Native routing yielded to a later writer. Resolve ownership before enabling it again.")
         or (m.enabled and "Enabled. /nemui bags opens carried items. Bank and offline inventory are not included." or "Off. Configure preferences, then enable when ready."))
     local editable=NemUI:CanEdit()
     for i,row in ipairs(self.bagCategoryRows) do

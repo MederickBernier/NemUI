@@ -2,6 +2,12 @@ local _, NemUI = ...
 local Profiles = {schemaVersion = 2}
 NemUI.Profiles = Profiles
 local scopes = {account = true, character = true, specialization = true}
+local function integrateReplacements(layer)
+    for id,key in pairs({bags="nativeRouting",character="nativeRouting",tracker="hideBlizzard"}) do
+        local entry=layer.modules and layer.modules[id]
+        if entry and entry.options then entry.options[key]=true end
+    end
+end
 
 function Profiles:ValidateData(data)
     if type(data) ~= "table" then return false, "Profile settings must be a table." end
@@ -81,17 +87,11 @@ function Profiles:InitializeDatabase()
             error("Invalid or newer native-replacement settings; original database was retained.")
         end
         if replacementVersion < 1 then
-            local function integrate(layer)
-                for id,key in pairs({bags="nativeRouting",character="nativeRouting",tracker="hideBlizzard"}) do
-                    local entry=layer.modules and layer.modules[id]
-                    if entry and entry.options then entry.options[key]=true end
-                end
-            end
-            for _,profile in pairs(db.profiles) do integrate(profile) end
+            for _,profile in pairs(db.profiles) do integrateReplacements(profile) end
             for _,character in pairs(db.characters) do
                 for _,layers in pairs(character.overrides) do
-                    integrate(layers.character)
-                    for _,settings in pairs(layers.specializations) do integrate(settings) end
+                    integrateReplacements(layers.character)
+                    for _,settings in pairs(layers.specializations) do integrateReplacements(settings) end
                 end
             end
             db.nativeReplacementVersion=1
@@ -309,7 +309,7 @@ function Profiles:ResetScope(moduleID)
 end
 
 function Profiles:Export()
-    return NemUI.Codec:Encode({format = 1, profile = NemUI:Copy(NemUI.profile)})
+    return NemUI.Codec:Encode({format = 1, nativeReplacementVersion = 1, profile = NemUI:Copy(NemUI.profile)})
 end
 
 function Profiles:Import(name, text)
@@ -325,6 +325,11 @@ function Profiles:Import(name, text)
     if type(data.general) ~= "table" or type(data.modules) ~= "table" then return false, "Missing profile settings." end
     local valid, validationError = self:ValidateData(data)
     if not valid then return false, validationError end
+    local replacementVersion=payload.nativeReplacementVersion or 0
+    if type(replacementVersion) ~= "number" or replacementVersion % 1 ~= 0 or replacementVersion < 0 or replacementVersion > 1 then
+        return false,"Invalid or newer native-replacement profile format."
+    end
+    if replacementVersion < 1 then integrateReplacements(data) end
     NemUI.db.profiles[name] = NemUI:Copy(data)
     return self:Select(name)
 end

@@ -105,6 +105,24 @@ class CoreChecks(unittest.TestCase):
             assert(NemUIDB == original and not original.profiles.Default.modules.bags.options.nativeRouting)
         ''')
 
+    def test_old_profile_imports_integrate_but_new_standalone_exports_remain_explicit(self):
+        self.login()
+        self.run_lua('''
+            local p=NemUI.Profiles
+            local old={format=1,profile={general={},modules={bags={enabled=false,options={nativeRouting=false}},
+                character={enabled=false,options={nativeRouting=false}},tracker={options={hideBlizzard=false}}}}}
+            assert(p:Import("Old integrated",assert(NemUI.Codec:Encode(old))))
+            assert(NemUI.profile.modules.bags.options.nativeRouting and NemUI.profile.modules.character.options.nativeRouting)
+            assert(NemUI.profile.modules.tracker.options.hideBlizzard and not NemUI.profile.modules.bags.enabled)
+            assert(p:SetModuleOption("character","nativeRouting",false))
+            local shared=assert(p:Export()); assert(p:Import("New standalone",shared))
+            assert(not NemUI.profile.modules.character.options.nativeRouting)
+            old.nativeReplacementVersion=99
+            assert(not p:Import("Future integration",assert(NemUI.Codec:Encode(old))) and not NemUIDB.profiles["Future integration"])
+            old.nativeReplacementVersion=nil; old.profile.modules.bags.options.nativeRouting="bad"
+            assert(not p:Import("Invalid integration",assert(NemUI.Codec:Encode(old))) and not NemUIDB.profiles["Invalid integration"])
+        ''')
+
     def test_migration_retains_unknown_data_and_future_schema_is_preserved(self):
         self.run_lua('NemUIDB = {schemaVersion=1, future={example=42}}')
         self.login()
@@ -946,6 +964,21 @@ class QuestChecks(unittest.TestCase):
             assert(not m.window:IsShown() and ObjectiveTrackerFrame:IsShown() and m.nativeWarning)
             for _,v in ipairs(Test.errors) do assert(not v:find("PRIVATE_TRACKER_COVERAGE",1,true)) end
             assert(#NemUI.errors == 0)
+        ''')
+
+    def test_tracker_keeps_native_quest_item_controls_until_they_have_a_replacement(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleEnabled("tracker",true)); Test:Advance(0.3)
+            local m=NemUI.Modules.registry.tracker
+            assert(m.window:IsShown() and not ObjectiveTrackerFrame:IsShown())
+            Test.questItems[1001]=true; ObjectiveTrackerFrame:Update(); Test:Advance(0.2)
+            assert(ObjectiveTrackerFrame:IsShown() and not m.window:IsShown())
+            Test.questItems[1001]=false; ObjectiveTrackerFrame:Update(); Test:Advance(0.2)
+            assert(m.window:IsShown() and not ObjectiveTrackerFrame:IsShown())
+            QuestUtil.QuestShowsItemByIndex=function() return nil end
+            ObjectiveTrackerFrame:Update(); Test:Advance(0.2)
+            assert(ObjectiveTrackerFrame:IsShown() and not m.window:IsShown() and #NemUI.errors == 0)
         ''')
 
     def test_optional_native_tracker_suppression_restores_and_preserves_instances(self):
@@ -2234,6 +2267,9 @@ class CharacterChecks(unittest.TestCase):
             ToggleCharacter("PaperDollFrame"); Test.characterDisallowed=true; Test:Fire("ADDON_RESTRICTION_STATE_CHANGED",1,1)
             assert(not m.window:IsShown())
             Test.characterDisallowed=false; Test:Fire("ADDON_RESTRICTION_STATE_CHANGED",1,0); Test:Advance(0.2)
+            local ruleAPI=C_GameRules.IsGameRuleActive
+            C_GameRules.IsGameRuleActive=function() return nil end; Test:Fire("ADDON_RESTRICTION_STATE_CHANGED",1,1)
+            assert(not m.window:IsShown()); C_GameRules.IsGameRuleActive=ruleAPI
             assert(NemUI.Profiles:SetModuleOption("character","nativeRouting",false)); assert(ToggleCharacter == original)
             assert(NemUI.Profiles:SetModuleOption("character","nativeRouting",true))
             local held=ToggleCharacter; local later=function() Test.characterLater=true end

@@ -52,21 +52,23 @@ function m:OpenReplacement(onlyShow)
     return true
 end
 function m:ObserveCharacter()
-    if self.characterObservers then return end
-    if CharacterFrame and CharacterFrame.HookScript then
-        CharacterFrame:HookScript("OnShow",function()
+    local frame=CharacterFrame
+    if frame and frame.HookScript and self.observedCharacterFrame ~= frame then
+        self.observedCharacterFrame=frame
+        frame:HookScript("OnShow",function()
+            if CharacterFrame ~= frame then return end
             if self.enabled and not self.characterRoutingBusy and self.window and self.window:IsShown() then self:CloseReplacement() end
             self:SyncCharacterButton()
         end)
-        CharacterFrame:HookScript("OnHide",function() self:SyncCharacterButton() end)
+        frame:HookScript("OnHide",function() if CharacterFrame == frame then self:SyncCharacterButton() end end)
     end
     local button=CharacterMicroButton
-    if button and type(button.UpdateMicroButton) == "function" and type(button.SetPushed) == "function" then
+    if button and self.observedCharacterButton ~= button and type(button.UpdateMicroButton) == "function" and type(button.SetPushed) == "function" then
+        self.observedCharacterButton=button
         hooksecurefunc(button,"UpdateMicroButton",function()
-            if self.enabled and self.window and self.window:IsVisible() then C:Call(button.SetPushed,button) end
+            if CharacterMicroButton == button and self.enabled and self.window and self.window:IsVisible() then C:Call(button.SetPushed,button) end
         end)
     end
-    self.characterObservers=true
 end
 function m:UpdateCharacterRouting()
     if not self:GetOptions().nativeRouting then self:ReleaseCharacterRouting(); self.characterRoutingYielded=nil; return end
