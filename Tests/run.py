@@ -1158,6 +1158,78 @@ class ToolsChecks(unittest.TestCase):
             assert(#NemUI.errors == 0)
         ''')
 
+    def test_quest_helper_keeps_choices_manual_and_suppresses_duplicate_events(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleOptions("questTools",{accept=true,turnIn=true}))
+            assert(NemUI.Profiles:SetModuleEnabled("questTools",true))
+            Test:Fire("QUEST_DETAIL"); Test:Fire("QUEST_DETAIL")
+            assert(#Test.questActions == 1 and Test.questActions[1] == "accept")
+            Test.completable=true; Test:Fire("QUEST_PROGRESS"); assert(Test.questActions[2] == "complete")
+            Test.rewardChoices=2; Test:Fire("QUEST_COMPLETE"); assert(#Test.questActions == 2)
+            Test.rewardChoices=0; Test:Fire("QUEST_COMPLETE"); assert(Test.questActions[3] == "reward:0")
+            Test.combat=true; Test:Advance(3); Test:Fire("QUEST_DETAIL"); assert(#Test.questActions == 3)
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_gossip_uses_quest_ids_and_only_unambiguous_allowed_plain_options(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleOptions("questTools",{accept=true,turnIn=true,gossip=true,gossipIDs={["77"]=true,["78"]=true}}))
+            assert(NemUI.Profiles:SetModuleEnabled("questTools",true))
+            Test.availableQuests={{questID=9002,isTrivial=true},{questID=9003,isTrivial=false}}
+            Test:Fire("GOSSIP_SHOW"); assert(Test.questActions[1] == "available:9003")
+            Test.activeQuests={{questID=9004,isComplete=true}}
+            Test:Fire("GOSSIP_SHOW"); assert(Test.questActions[2] == "active:9004")
+            Test.activeQuests={}; Test.availableQuests={}
+            Test.gossipOptions={{gossipOptionID=77,status=0,flags=0},{gossipOptionID=78,status=0,flags=0}}
+            Test:Fire("GOSSIP_SHOW"); assert(#Test.questActions == 2)
+            Test.gossipOptions[2]=nil; Test.gossipOptions[1].flags=1
+            Test:Fire("GOSSIP_SHOW"); assert(#Test.questActions == 2)
+            Test.gossipOptions[1].flags=0; Test:Fire("GOSSIP_SHOW"); assert(Test.questActions[3] == "gossip:77")
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_loot_requires_native_autoloot_and_leaves_confirmations_alone(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleEnabled("loot",true))
+            Test.lootCount=3; Test:Fire("LOOT_OPENED",false); assert(#Test.looted == 0)
+            Test:Fire("LOOT_OPENED",true); assert(table.concat(Test.looted,",") == "3,2,1")
+            Test:Fire("LOOT_BIND_CONFIRM",1); assert(#Test.looted == 3)
+            Test:Fire("LOOT_CLOSED"); Test.combat=true; Test:Fire("LOOT_OPENED",true)
+            assert(#Test.looted == 3 and #NemUI.errors == 0)
+        ''')
+
+    def test_acceptance_checks_group_timer_expiry_and_current_request(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleOptions("acceptance",{resurrect=true,summon=true}))
+            assert(NemUI.Profiles:SetModuleEnabled("acceptance",true))
+            Test.dead=true; Test:Fire("RESURRECT_REQUEST","Stranger"); Test:Advance(0.2); assert(not Test.resurrects)
+            Test:Fire("RESURRECT_REQUEST","Friend-Realm"); Test:Fire("RESURRECT_REQUEST","Stranger")
+            Test:Advance(0.2); assert(not Test.resurrects)
+            Test.resTimer=true; Test:Fire("RESURRECT_REQUEST","Friend-Realm"); Test:Advance(0.2); assert(not Test.resurrects)
+            Test.resTimer=false; Test:Fire("RESURRECT_REQUEST","Friend-Realm"); Test:Advance(0.2); assert(Test.resurrects == 1)
+            Test.summoner="Friend-Realm"; Test.summonTime=30; Test:Fire("CONFIRM_SUMMON"); Test.summonTime=0
+            Test:Advance(0.2); assert(not Test.summons)
+            Test.summonTime=30; Test:Fire("CONFIRM_SUMMON"); Test:Advance(0.2); assert(Test.summons == 1)
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_interface_settings_restore_later_edits_win_and_hooks_stop_when_disabled(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleOptions("interfaceTools",{autoLoot=true,hideTalkingHead=true,lootAtMouse=true}))
+            assert(NemUI.Profiles:SetModuleEnabled("interfaceTools",true))
+            assert(Test.cvars.autoLootDefault == "1" and Test.cvars.lootUnderMouse == "1")
+            TalkingHeadFrame:Show(); assert(not TalkingHeadFrame:IsShown())
+            Test.cvars.lootUnderMouse="2"
+            assert(NemUI.Profiles:SetModuleEnabled("interfaceTools",false))
+            assert(Test.cvars.autoLootDefault == "0" and Test.cvars.lootUnderMouse == "2")
+            TalkingHeadFrame:Show(); assert(TalkingHeadFrame:IsShown() and #NemUI.errors == 0)
+        ''')
+
 
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0], *remaining], verbosity=2)

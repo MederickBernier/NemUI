@@ -54,3 +54,42 @@ function Test:Junk(slot,id,options)
     self.bags[0][slot]=item
     return item
 end
+
+Test.availableQuests={}; Test.activeQuests={}; Test.gossipOptions={}; Test.questActions={}
+C_GossipInfo={
+    GetActiveQuests=function() return Test.activeQuests end,
+    GetAvailableQuests=function() return Test.availableQuests end,
+    GetOptions=function() return Test.gossipOptions end,
+    SelectActiveQuest=function(id) Test.questActions[#Test.questActions+1]="active:" .. id end,
+    SelectAvailableQuest=function(id) Test.questActions[#Test.questActions+1]="available:" .. id end,
+    SelectOption=function(id,_,confirmed) assert(not confirmed); Test.questActions[#Test.questActions+1]="gossip:" .. id end,
+}
+function GetQuestID() return Test.offeredQuest or 9001 end
+function QuestGetAutoAccept() return false end
+function AcceptQuest() Test.questActions[#Test.questActions+1]="accept" end
+function IsQuestCompletable() return Test.completable == true end
+function CompleteQuest() Test.questActions[#Test.questActions+1]="complete" end
+function GetNumQuestChoices() return Test.rewardChoices or 0 end
+function GetQuestReward(choice) Test.questActions[#Test.questActions+1]="reward:" .. choice end
+Test.looted={}
+function GetNumLootItems() return Test.lootCount or 0 end
+function LootSlot(slot) Test.looted[#Test.looted+1]=slot end
+Test.group={party1={"Friend","Realm"}}
+local playerName=UnitFullName
+function UnitFullName(unit)
+    if not unit or unit == "player" then return playerName() end
+    if Test.group[unit] then return unpack(Test.group[unit]) end
+end
+function GetNumGroupMembers() return 2 end
+function IsInRaid() return Test.raid == true end
+function UnitIsDeadOrGhost() return Test.dead == true end
+function GetCorpseRecoveryDelay() return Test.corpseDelay or 0 end
+function ResurrectHasTimer() return Test.resTimer == true end
+function AcceptResurrect() Test.resurrects=(Test.resurrects or 0)+1 end
+C_SummonInfo={
+    GetSummonConfirmSummoner=function() return Test.summoner end,
+    GetSummonConfirmTimeLeft=function() return Test.summonTime or 0 end,
+    IsSummonSkippingStartExperience=function() return Test.skipExperience == true end,
+    ConfirmSummon=function() Test.summons=(Test.summons or 0)+1; Test.summonTime=0 end,
+}
+TalkingHeadFrame=CreateFrame("Frame",nil,UIParent); TalkingHeadFrame:Hide()
