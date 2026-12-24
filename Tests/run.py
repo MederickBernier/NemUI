@@ -821,6 +821,126 @@ class QuestChecks(unittest.TestCase):
             assert(Test.worldWatches[1] == 2001)
         ''')
 
+    def test_tracker_and_browser_render_the_same_native_selection(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleEnabled("tracker",true))
+            assert(NemUI.Profiles:SetModuleEnabled("worldQuests",true))
+            Test:Advance(0.3)
+            local tracker=NemUI.Modules.registry.tracker
+            local browser=NemUI.Modules.registry.worldQuests
+            assert(tracker.window:IsShown() and browser.window:IsShown())
+            assert(#browser.filteredRecords == 2 and ObjectiveTrackerFrame:IsShown())
+            local target
+            for _,row in ipairs(browser.rows) do if row.record.questID == 2002 then target=row end end
+            assert(target); target:Click("LeftButton")
+            assert(Test.superQuest == 2002)
+            local shared=false
+            for _,row in ipairs(tracker.rows) do
+                if row:IsShown() and row.record and row.record.questID == 2002 then shared=row.record.superTracked end
+            end
+            assert(shared and #NemUI.errors == 0)
+        ''')
+
+    def test_live_browser_filters_do_not_restart_other_modules_or_the_shared_service(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleEnabled("minimap",true))
+            assert(NemUI.Profiles:SetModuleEnabled("tracker",true))
+            assert(NemUI.Profiles:SetModuleEnabled("worldQuests",true))
+            Test:Advance(0.3)
+            local generation=NemUI.Quests.generation
+            local mapGeneration=NemUI.Modules.registry.minimap.generation
+            local browser=NemUI.Modules.registry.worldQuests
+            assert(browser:Filter("reward","currency"))
+            assert(#browser.filteredRecords == 1 and browser.filteredRecords[1].questID == 2002)
+            assert(NemUI.Quests.generation == generation and NemUI.Modules.registry.minimap.generation == mapGeneration)
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_optional_native_tracker_suppression_restores_and_preserves_instances(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleOption("tracker","hideBlizzard",true))
+            assert(NemUI.Profiles:SetModuleEnabled("tracker",true))
+            Test:Advance(0.3); assert(not ObjectiveTrackerFrame:IsShown())
+            ObjectiveTrackerFrame:Show(); assert(not ObjectiveTrackerFrame:IsShown())
+            Test.instanceType="party"; Test:Fire("PLAYER_ENTERING_WORLD")
+            assert(ObjectiveTrackerFrame:IsShown())
+            Test.instanceType="none"; Test:Fire("PLAYER_ENTERING_WORLD")
+            assert(not ObjectiveTrackerFrame:IsShown())
+            assert(NemUI.Profiles:SetModuleEnabled("tracker",false))
+            assert(ObjectiveTrackerFrame:IsShown() and #NemUI.errors == 0)
+        ''')
+
+    def test_native_tracker_conflict_leaves_native_content_available(self):
+        self.login()
+        self.run_lua('''
+            Test.loadedAddons.HorizonSuite=true
+            assert(NemUI.Profiles:SetModuleOption("tracker","hideBlizzard",true))
+            assert(NemUI.Profiles:SetModuleEnabled("tracker",true))
+            Test:Advance(0.3)
+            assert(ObjectiveTrackerFrame:IsShown() and NemUI.Modules.registry.tracker.nativeWarning)
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_browser_search_close_and_layout_resume(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleEnabled("worldQuests",true)); Test:Advance(0.3)
+            local browser=NemUI.Modules.registry.worldQuests
+            browser.search:SetText("currency"); Test:Advance(0.2)
+            assert(#browser.filteredRecords == 1 and browser.filteredRecords[1].questID == 2002)
+            browser.window:Hide() -- Escape hides a UISpecialFrames window directly.
+            NemUI.Layout:Refresh(); assert(not browser.window:IsShown())
+            browser:Toggle(); assert(browser.window:IsShown())
+            UIParent:Hide(); assert(not browser.window:IsShown())
+            UIParent:Show(); assert(browser.window:IsShown() and #NemUI.errors == 0)
+        ''')
+
+    def test_views_release_the_shared_service_only_after_both_disable(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleEnabled("tracker",true))
+            assert(NemUI.Profiles:SetModuleEnabled("worldQuests",true)); Test:Advance(0.3)
+            assert(NemUI.Profiles:SetModuleEnabled("worldQuests",false))
+            Test:Advance(0.3); assert(next(NemUI.Quests.owners))
+            assert(NemUI.Profiles:SetModuleEnabled("tracker",false))
+            Test:Advance(60)
+            assert(not next(NemUI.Quests.owners) and not next(NemUI.Quests.records))
+            assert(not NemUI.Modules.registry.tracker.window:IsShown())
+            assert(not NemUI.Modules.registry.worldQuests.window:IsShown() and #NemUI.errors == 0)
+        ''')
+
+    def test_tracker_combat_visibility_and_read_only_progress(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleEnabled("tracker",true)); Test:Advance(0.3)
+            local tracker=NemUI.Modules.registry.tracker
+            Test.combat=true
+            Test.quests[1001].objectives[1].numFulfilled=4
+            Test:Fire("QUEST_WATCH_UPDATE",1001); Test:Advance(0.3)
+            assert(NemUI.Quests.records[1001].progress == 0.8 and tracker.window:IsShown())
+            assert(not NemUI.Quests:Select(2002))
+            Test.combat=false
+            assert(NemUI.Profiles:SetModuleOption("tracker","hideInCombat",true))
+            Test.combat=true; Test:Fire("PLAYER_REGEN_DISABLED"); assert(not tracker.window:IsShown())
+            Test.combat=false; Test:Fire("PLAYER_REGEN_ENABLED"); assert(tracker.window:IsShown())
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_bounded_scan_and_unknown_map_do_not_invent_quests(self):
+        self.login()
+        self.run_lua('NemUI.Quests.mapLimit=2')
+        self.acquire('world')
+        self.run_lua('''
+            assert(NemUI.Quests.scanDone == 2 and NemUI.Quests.truncated)
+            assert(not NemUI.Quests.records[2003])
+            Test.noMap=true; Test:Fire("ZONE_CHANGED_NEW_AREA"); Test:Advance(0.3)
+            assert(NemUI.Quests.scanTotal == 0 and not NemUI.Quests.scanning)
+            assert(NemUI.Quests.records[1001] and #NemUI.errors == 0)
+        ''')
+
 
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0], *remaining], verbosity=2)

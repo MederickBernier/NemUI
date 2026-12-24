@@ -118,6 +118,7 @@ function WorldMapFrame:GetMapID() return self.mapID end
 function WorldMapFrame:SetMapID(id) self.mapID=id end
 function ShowUIPanel(frame) frame:Show() end
 function QuestMapFrame_OpenToQuestDetails(id) Test.openedQuest=id; WorldMapFrame:Show() end
+ObjectiveTrackerFrame=CreateFrame("Frame","ObjectiveTrackerFrame",UIParent)
 UiMapPoint={CreateFromCoordinates=function(id,x,y) return {uiMapID=id,position={x=x,y=y}} end}
 C_Map.CanSetUserWaypointOnMap=function(id) return not Test.noWaypoints end
 C_Map.SetUserWaypoint=function(point) Test.waypoint=point end

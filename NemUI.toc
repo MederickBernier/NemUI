@@ -13,9 +13,12 @@ Core/Layout.lua
 Core/Quests.lua
 Core/QuestActions.lua
 Core/QuestViews.lua
+Core/QuestUI.lua
 Modules/Viewport.lua
 Modules/Minimap.lua
 Modules/ButtonDrawer.lua
 Modules/Launcher.lua
+Modules/Tracker.lua
+Modules/WorldQuests.lua
 Options/Window.lua
 Options/Layout.lua

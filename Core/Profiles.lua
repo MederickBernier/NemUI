@@ -268,7 +268,7 @@ function Profiles:SetModuleOptions(id, patch)
     local entry = layer.modules[id]
     entry.options = entry.options or {}
     NemUI:Merge(entry.options, patch)
-    NemUI:ApplyProfile("module-option")
+    NemUI:ApplyModuleOptions(id)
     return true
 end
 

@@ -62,6 +62,22 @@ function NemUI:Start()
     self:ApplyProfile("login")
 end
 
+function NemUI:ApplyModuleOptions(id)
+    local module=self.Modules.registry[id]
+    if not module or not module.enabled or not module.OnOptionsChanged then
+        self:ApplyProfile("module-option")
+        return
+    end
+    self.applying=true
+    local previous=module.config
+    self.profile=self.Profiles:Resolve()
+    module.config=self:Copy(self.profile.modules[id])
+    local ok,err=self:SafeCall(module.OnOptionsChanged,module,previous.options)
+    self.applying=false
+    if not ok then self.Modules:Fail(module,err) end
+    if self.Options then self.Options:Refresh() end
+end
+
 local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("ADDON_LOADED")
 eventFrame:RegisterEvent("PLAYER_LOGIN")

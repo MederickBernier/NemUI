@@ -124,12 +124,21 @@ function Frame:SetMaxBytes(value) self.maxBytes = value end
 function Frame:SetMultiLine(value) self.multiLine = value end
 function Frame:SetFontObject(value) assert(value, "Font object is required"); self.fontObject = value end
 function Frame:GetFont() return "Fonts/FRIZQT__.TTF", 12, "" end
+function Frame:SetFont(path,height,flags) self.fontPath,self.fontHeight,self.fontFlags=path,height,flags end
+function Frame:GetStringHeight()
+    local value=self:GetText()
+    local _,lines=value:gsub("\n","")
+    local wrap=math.ceil(#value/math.max(1,(self.width or 300)/7))
+    return math.max(lines+1,wrap)*(self.fontHeight or 12)
+end
 function Frame:SetTextInsets(...) self.insets = {...} end
 function Frame:SetFocus() self.focus = true end
 function Frame:ClearFocus() self.focus = false end
 function Frame:HasFocus() return self.focus == true end
 function Frame:HighlightText() self.highlighted = true end
 function Frame:SetScrollChild(child) self.scrollChild = child end
+function Frame:SetVerticalScroll(value) self.verticalScroll=value end
+function Frame:GetVerticalScroll() return self.verticalScroll or 0 end
 function Frame:SetChecked(value) self.checked = value end
 function Frame:GetChecked() return self.checked == true end
 function Frame:CreateFontString(name, layer, template)
@@ -143,6 +152,7 @@ function Frame:SetTexture(asset)
     return asset ~= "missing-texture"
 end
 function Frame:SetVertexColor(...) self.vertexColor = {...} end
+function Frame:SetColorTexture(...) self.colorTexture={...} end
 function Frame:SetMaskTexture(asset) self.mask = asset end
 function Frame:EnableMouseWheel(value) self.mouseWheel = value end
 function Frame:IsMouseWheelEnabled() return self.mouseWheel == true end
