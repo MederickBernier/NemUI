@@ -70,10 +70,14 @@ NemUI.Modules:Register("announcements",{
         if kind ~= "none" and not o.instances then return nil,"Instance announcements are disabled." end
         local home=LE_PARTY_CATEGORY_HOME or 1
         local instance=LE_PARTY_CATEGORY_INSTANCE or 2
-        local group=IsInGroup and T:True(IsInGroup(home)) or false
-        local raid=IsInRaid and T:True(IsInRaid(home)) or false
-        local queued=IsInGroup and T:True(IsInGroup(instance)) or false
-        local anyRaid=IsInRaid and T:True(IsInRaid()) or false
+        local function query(fn,...)
+            if not fn then return nil end
+            local ok,value=pcall(fn,...)
+            if ok and T:Plain(value) and type(value) == "boolean" then return value end
+        end
+        local group,raid=query(IsInGroup,home),query(IsInRaid,home)
+        local queued,anyRaid=query(IsInGroup,instance),query(IsInRaid)
+        if group == nil or raid == nil or queued == nil or anyRaid == nil then return nil,"Group context is unavailable; nothing was announced." end
         local scope=(raid or anyRaid) and "raid" or ((group or queued) and "party" or "solo")
         if not o[scope] then return nil,"Announcements are disabled for the current group context." end
         return {scope=scope,group=group,raid=raid,queued=queued}

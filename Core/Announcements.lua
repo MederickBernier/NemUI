@@ -91,14 +91,21 @@ function A:Metadata(id)
     local known=C_SpellBook and C_SpellBook.IsSpellKnown
     if not known then return nil,"The spellbook capability check is unavailable." end
     local success,value=pcall(known,id)
-    local isKnown=success and T:True(value)
-    if not isKnown and override ~= id then success,value=pcall(known,override); isKnown=success and T:True(value) end
+    if not success or not T:Plain(value) or type(value) ~= "boolean" then return nil,"Spellbook capability is unavailable in the current context." end
+    local isKnown=value
+    if not isKnown and override ~= id then
+        success,value=pcall(known,override)
+        if not success or not T:Plain(value) or type(value) ~= "boolean" then return nil,"Spellbook capability is unavailable in the current context." end
+        isKnown=value
+    end
     return {id=id,name=name,override=override,known=isKnown}
 end
 
 function A:Capability(id,options)
     local entry=self.byID[id]
     local _,class=UnitClass("player")
+    class=self:Text(class,30)
+    if not class then return false,"Player class information is unavailable." end
     if entry and entry.class ~= class then return false,"This catalogue entry belongs to another class." end
     local metadata,err=self:Metadata(id)
     if not metadata then return false,err end

@@ -79,6 +79,7 @@ function O:AnnouncementReport()
     local module=announcer()
     local stats=module.stats or {}
     NemUI:Print("Announcements: " .. module.status .. "; default output " .. config().destination .. ".")
+    NemUI:Print(module:Restricted() and "Chat/cast restrictions currently discard events." or "Chat/cast gate currently accessible; individual fields may still be unavailable.")
     NemUI:Print(string.format("Local outputs %d; group submissions %d; failures %d; duplicates %d; rate-limited %d.",stats.localOutput or 0,stats.submitted or 0,stats.failed or 0,stats.duplicates or 0,stats.limited or 0))
     NemUI:Print(module.lastReason or "No cast events observed by this module.")
 end
@@ -205,12 +206,19 @@ function O:RefreshAnnouncementOptions()
     self.announcementChannel.label:SetText(channelLabels[draft.channel])
     local available,reason=A:Capability(self.announcementID,draft)
     self.announcementSpellStatus:SetText((available and "Capability: " or "Unavailable: ") .. reason)
-    local status=module.status == "blocked" and ("Blocked: " .. tostring(module.blockedBy)) or (module.enabled and (module.lastReason or "Ready.") or "Off. Configure spells, save their opt-ins, then enable the module.")
+    local status=module.status == "blocked" and ("Blocked: " .. tostring(module.blockedBy))
+        or (module.status == "error" and "Module error. Event payloads and messages are omitted from diagnostics.")
+        or (module.enabled and (module:Restricted() and "Chat/cast restrictions active; events and targets are discarded." or module.lastReason or "Ready.") or "Off. Configure spells, save their opt-ins, then enable the module.")
     self.announcementRoutingStatus:SetText(status)
     local _,class=UnitClass("player")
-    local configured=0
-    for _,patch in pairs(config().spells) do if patch.enabled then configured=configured+1 end end
-    self.announcementCapabilities:SetText("Current class: " .. (A:Text(class,30) or "Unavailable") .. "\n\nConfigured spell opt-ins: " .. configured .. ". Default output: " .. config().destination .. ".\n\nChat/cast gate: " .. (module:Restricted() and "restricted/unavailable; events will be discarded." or "currently accessible; individual spell/target fields may still be unavailable."))
+    local configured,availableHere=0,0
+    for key,patch in pairs(config().spells) do
+        if patch.enabled then
+            configured=configured+1
+            if A:Capability(tonumber(key),A:SpellOptions(config(),tonumber(key))) then availableHere=availableHere+1 end
+        end
+    end
+    self.announcementCapabilities:SetText("Current class: " .. (A:Text(class,30) or "Unavailable") .. "\n\nConfigured opt-ins: " .. configured .. "; available for this class/spec: " .. availableHere .. ". Default: " .. config().destination .. ".\n\nChat/cast gate: " .. (module:Restricted() and "restricted/unavailable; events will be discarded." or "currently accessible; individual spell/target fields may still be unavailable."))
     local s=module.stats or {}
     self.announcementLiveStatus:SetText(string.format("Local %d / group submissions %d / failed %d / duplicates %d / rate-limited %d. No delivery confirmation or public retry queue.",s.localOutput or 0,s.submitted or 0,s.failed or 0,s.duplicates or 0,s.limited or 0))
 end

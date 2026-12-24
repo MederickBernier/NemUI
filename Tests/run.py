@@ -2176,6 +2176,40 @@ class AnnouncementChecks(unittest.TestCase):
             assert(#NemUI.errors == 0)
         ''')
 
+    def test_unavailable_spellbook_is_not_reported_as_an_unlearned_spell(self):
+        self.login()
+        self.run_lua('''
+            C_SpellBook.IsSpellKnown=function() error("PRIVATE_CAPABILITY_ERROR") end
+            local data,reason=NemUI.Announcements:Metadata(6552)
+            assert(not data and reason:find("unavailable",1,true))
+            local hidden={}; issecretvalue=function(value) return value == hidden end
+            C_SpellBook.IsSpellKnown=function() return hidden end
+            assert(not NemUI.Announcements:Metadata(6552) and #NemUI.errors == 0)
+        ''')
+
+    def test_unknown_group_context_is_not_guessed_as_solo_or_sent(self):
+        self.enable()
+        self.run_lua('''
+            local hidden={}; issecretvalue=function(value) return value == hidden end
+            IsInGroup=function() return hidden end
+            Test:Cast("UNIT_SPELLCAST_SUCCEEDED",6552,"unknown-group")
+            assert(Test.announcer.stats.localOutput == 0 and #Test.announcementSends == 0)
+            assert(Test.announcer.lastReason:find("unavailable",1,true) and #NemUI.errors == 0)
+        ''')
+
+    def test_profile_scope_changes_refresh_spell_editor_switches_immediately(self):
+        self.enable()
+        self.run_lua('''
+            local o=NemUI.Options; o:OpenAnnouncements(); o:SelectAnnouncementSpell(6552)
+            assert(o.announcementSpellEnabled:GetChecked())
+            assert(NemUI.Profiles:SetScope("character"))
+            assert(NemUI.Profiles:SetModuleOptions("announcements",{spells={["6552"]={enabled=false}}}))
+            assert(not o.announcementSpellEnabled:GetChecked() and not o.announcementDraft.enabled)
+            assert(NemUI.Profiles:SetScope("account"))
+            assert(o.announcementSpellEnabled:GetChecked() and o.announcementDraft.enabled)
+            assert(#Test.announcementSends == 0 and #NemUI.errors == 0)
+        ''')
+
 
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0], *remaining], verbosity=2)
