@@ -23,7 +23,7 @@ end
 
 function Layout:IsSuspended()
     local editMode = EditModeManagerFrame and EditModeManagerFrame.IsEditModeActive and EditModeManagerFrame:IsEditModeActive()
-    return self.cinematic or self.movie or editMode or false
+    return not UIParent:IsShown() or self.cinematic or self.movie or editMode or false
 end
 
 function Layout:SetInsets(insets)
@@ -99,7 +99,11 @@ function Layout:Listen()
 end
 
 function Layout:Refresh()
-    if NemUI:IsInCombat() then self.pending = true; return end
+    if NemUI:IsInCombat() then
+        self.pending = true
+        if NemUI.Options then NemUI.Options:Refresh() end
+        return
+    end
     self:FlushRestores()
     self.pending = false
     -- Viewport establishes the content rectangle before the minimap is placed.
@@ -110,6 +114,7 @@ function Layout:Refresh()
             if not ok then NemUI.Modules:Fail(module, err) end
         end
     end
+    if NemUI.Options then NemUI.Options:Refresh() end
 end
 
 function Layout:Conflict(kind)
@@ -162,4 +167,14 @@ if hooksecurefunc and Minimap then
             Layout.maskRevision = (Layout.maskRevision or 0) + 1
         end
     end)
+end
+
+-- Hiding the UI should not leave the game view shrunk behind invisible panels.
+-- These guarded hooks stay inert whenever no layout modules are active.
+if UIParent.HookScript then
+    local function visibilityChanged()
+        if next(Layout.members) then Layout:Refresh() end
+    end
+    UIParent:HookScript("OnHide", visibilityChanged)
+    UIParent:HookScript("OnShow", visibilityChanged)
 end

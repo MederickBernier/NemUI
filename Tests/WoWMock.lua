@@ -23,6 +23,13 @@ end}
 
 local Frame = {}
 function Frame:SetScript(script, callback) self.scripts[script] = callback end
+function Frame:HookScript(script, callback)
+    local original = self.scripts[script]
+    self.scripts[script] = function(...)
+        if original then original(...) end
+        callback(...)
+    end
+end
 function Frame:RegisterEvent(event) self.events[event] = true end
 function Frame:UnregisterEvent(event) self.events[event] = nil end
 function Frame:UnregisterAllEvents() self.events = {} end

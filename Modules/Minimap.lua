@@ -67,6 +67,8 @@ NemUI.Modules:Register("minimap", {
         Minimap:SetZoom(snapshot.zoom)
         for _, state in ipairs(snapshot.regions) do state.frame:SetAlpha(state.alpha) end
         if self.snapshot == snapshot then self.snapshot = nil end
+        local launcher = NemUI.Modules.registry.launcher
+        if launcher and launcher.enabled then launcher:Position() end
     end,
 
     RefreshWidgets = function(self)

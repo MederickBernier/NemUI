@@ -623,6 +623,36 @@ class CoreChecks(unittest.TestCase):
             assert(button.scripts.OnUpdate == nil and #NemUI.errors == 0)
         ''')
 
+    def test_hidden_ui_restores_and_resumes_world_and_minimap(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleOption("viewport","resizeWorld",true))
+            assert(NemUI.Profiles:SetModuleEnabled("viewport",true))
+            assert(NemUI.Profiles:SetModuleEnabled("minimap",true))
+            UIParent:Hide()
+            local _,_,_,_,y=WorldFrame:GetPoint(2)
+            assert(y == 0 and GetMinimapShape == nil)
+            UIParent:Show()
+            local _,_,_,_,resumed=WorldFrame:GetPoint(2)
+            assert(resumed > 0 and GetMinimapShape() == "ROUND")
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_minimap_combat_error_defers_native_restoration(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleOption("minimap","shape","SQUARE"))
+            assert(NemUI.Profiles:SetModuleEnabled("minimap",true))
+            Test.combat=true
+            NemUI.Modules:Fail(NemUI.Modules.registry.minimap,"fixture")
+            assert(NemUI.Layout.restores.minimap and Minimap.mask == "Interface/Buttons/WHITE8X8")
+            Test.combat=false; Test:Fire("PLAYER_REGEN_ENABLED")
+            assert(GetMinimapShape == nil and Minimap.mask == "Textures/MinimapMask")
+            assert(not next(NemUI.Layout.restores))
+            local _,_,_,x=NemUI.Modules.registry.launcher.button:GetPoint(1)
+            assert(math.abs(x) < 80)
+        ''')
+
     def test_panel_color_and_texture_settings_validate_without_losing_data(self):
         self.login()
         self.run_lua('''

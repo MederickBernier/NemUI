@@ -152,7 +152,7 @@ function Options:RefreshLayoutOptions()
         if module.status == "blocked" then return "Blocked: " .. tostring(module.blockedBy) end
         if module.status == "error" then return "Module error. Check the Lua error display." end
         if not module.enabled then return "Off. Configure settings first, then enable above when ready." end
-        if NemUI.Layout:IsSuspended() then return "Paused for a cutscene or Blizzard Edit Mode." end
+        if NemUI.Layout:IsSuspended() then return "Paused while the UI is hidden, during a cutscene, or in Blizzard Edit Mode." end
         if NemUI.Layout.pending then return "Layout update waiting for combat to end." end
         return "Active. All changes use your current profile scope."
     end
