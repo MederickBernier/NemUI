@@ -2081,6 +2081,101 @@ class AnnouncementChecks(unittest.TestCase):
             assert(Test.announcer.stats.localOutput == 1)
         ''')
 
+    def test_spell_editor_saves_opt_in_atomically_and_preview_is_always_local(self):
+        self.login()
+        self.run_lua('''
+            SlashCmdList.NEMUI("announce")
+            local o=NemUI.Options
+            assert(o.currentPage == "announcements" and not NemUI.Modules.registry.announcements.enabled)
+            o:SelectAnnouncementSpell(6552)
+            o.announcementSpellEnabled:Click()
+            assert(o.announcementDraft.enabled and not NemUI.Announcements:SpellOptions(NemUI.profile.modules.announcements.options,6552).enabled)
+            o.announcementTemplate:SetText("{stage}: {spell} / {target}.")
+            o.announcementPreview:Click()
+            assert(Test.messages[#Test.messages]:find("preview - no cast observed",1,true) and #Test.announcementSends == 0)
+            o.announcementSave:Click(); o.announcementsEnabled:Click()
+            Test:Cast("UNIT_SPELLCAST_SENT",6552,"editor-one","Alice")
+            Test:Cast("UNIT_SPELLCAST_SUCCEEDED",6552,"editor-one")
+            assert(NemUI.Modules.registry.announcements.stats.localOutput == 1 and #Test.announcementSends == 0)
+            Test.combat=true; Test:Fire("PLAYER_REGEN_DISABLED")
+            assert(not o.announcementSave:IsEnabled() and not o.announcementsEnabled:IsEnabled())
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_invalid_spell_form_is_not_saved_and_custom_spells_start_disabled(self):
+        self.login()
+        self.run_lua('''
+            local o=NemUI.Options; o:OpenAnnouncements()
+            o:SelectAnnouncementSpell(6552)
+            o.announcementTemplate:SetText("bad {unknown}")
+            assert(not o:SaveAnnouncementSpell())
+            assert(not NemUI.profile.modules.announcements.options.spells["6552"])
+            Test.announcementNames[99991]="Custom fixture"; Test.announcementKnown[99991]=true
+            o.announcementCustomID:SetText("99991"); assert(o:AddAnnouncementSpell())
+            assert(o.announcementID == 99991 and not o.announcementDraft.enabled)
+            assert(o.announcementTab == "spells" and o.announcementClass == "CUSTOM")
+            o.announcementCustomID:SetText("not an ID"); assert(not o:AddAnnouncementSpell())
+            assert(#Test.announcementSends == 0 and #NemUI.errors == 0)
+        ''')
+
+    def test_spell_overrides_resolve_deterministically_without_duplicate_output(self):
+        self.enable()
+        self.run_lua('''
+            Test.announcementOverride={[6552]=99991}; Test.announcementKnown[99991]=true; Test.announcementNames[99991]="Override fixture"
+            Test.announcer:RefreshIndex()
+            assert(Test.announcer.index[99991] == 6552)
+            Test:Cast("UNIT_SPELLCAST_SUCCEEDED",99991,"alias-one")
+            assert(Test.announcer.stats.localOutput == 1 and Test.messages[#Test.messages]:find("Override fixture",1,true))
+            assert(NemUI.Profiles:SetModuleOptions("announcements",{spells={["99991"]={enabled=true}}}))
+            assert(Test.announcer.index[99991] == 99991)
+            Test:Advance(6); Test:Cast("UNIT_SPELLCAST_SUCCEEDED",99991,"alias-two")
+            Test:Cast("UNIT_SPELLCAST_SUCCEEDED",99991,"alias-two")
+            assert(Test.announcer.stats.localOutput == 2 and #NemUI.errors == 0)
+        ''')
+
+    def test_announcement_scopes_exports_and_status_exclude_observed_targets(self):
+        self.enable()
+        self.run_lua('''
+            local p=NemUI.Profiles
+            Test:Cast("UNIT_SPELLCAST_SENT",6552,"PRIVATE_CAST_GUID","PRIVATE_CAST_TARGET")
+            assert(p:SetScope("character")); assert(p:SetModuleOptions("announcements",{spells={["6552"]={template="Own {spell}."}}}))
+            assert(p:SetScope("specialization")); assert(p:SetModuleOptions("announcements",{spells={["6552"]={minInterval=25}}}))
+            local exported=assert(p:Export())
+            assert(not exported:find("PRIVATE_CAST_TARGET",1,true) and not exported:find("PRIVATE_CAST_GUID",1,true))
+            assert(p:Import("Announcement setup",exported))
+            local rule=NemUI.Announcements:SpellOptions(NemUI.profile.modules.announcements.options,6552)
+            assert(rule.enabled and rule.template == "Own {spell}." and rule.minInterval == 25)
+            local before=#Test.messages; SlashCmdList.NEMUI("announce status")
+            for i=before+1,#Test.messages do assert(not Test.messages[i]:find("PRIVATE_CAST_TARGET",1,true)) end
+            assert(#Test.announcementSends == 0 and #NemUI.errors == 0)
+        ''')
+
+    def test_disable_conflict_and_handler_failure_stop_without_logging_payloads(self):
+        self.enable()
+        self.run_lua('''
+            local a=Test.announcer
+            assert(NemUI.Profiles:SetModuleEnabled("announcements",false))
+            Test:Cast("UNIT_SPELLCAST_SUCCEEDED",6552,"disabled-cast"); assert(a.stats.localOutput == 0)
+            Test.loadedAddons.RSA=true; assert(NemUI.Profiles:SetModuleEnabled("announcements",true))
+            assert(a.status == "blocked" and not a.enabled)
+            Test.loadedAddons.RSA=false; NemUI:ApplyProfile("fixture")
+            a.Observe=function() error("PRIVATE_ANNOUNCEMENT_EVENT") end
+            Test:Cast("UNIT_SPELLCAST_SUCCEEDED",6552,"error-cast")
+            assert(a.status == "error" and not a.enabled)
+            for _,message in ipairs(Test.errors) do assert(not message:find("PRIVATE_ANNOUNCEMENT_EVENT",1,true)) end
+        ''')
+
+    def test_target_and_duplicate_tracking_remains_bounded(self):
+        self.enable()
+        self.run_lua('''
+            for i=1,160 do Test:Cast("UNIT_SPELLCAST_SENT",6552,"bounded-" .. i,"Alice") end
+            local count=0; for _ in pairs(Test.announcer.targets) do count=count+1 end; assert(count <= 32)
+            for i=1,160 do Test:Cast("UNIT_SPELLCAST_SUCCEEDED",6552,"seen-" .. i) end
+            count=0; for _ in pairs(Test.announcer.seen) do count=count+1 end; assert(count <= 128)
+            Test:Advance(60); assert(Test.announcer.stats.localOutput == 1 and #Test.announcementSends == 0)
+            assert(#NemUI.errors == 0)
+        ''')
+
 
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0], *remaining], verbosity=2)

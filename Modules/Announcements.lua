@@ -44,6 +44,10 @@ NemUI.Modules:Register("announcements",{
 
     Status=function(self,reason)
         self.lastReason=reason
+        local options=NemUI.Options
+        if self.enabled and options and options.currentPage == "announcements" and options.window and options.window:IsShown() and not self.statusTimer then
+            self.statusTimer=self:After(0.5,function(module) module.statusTimer=nil; options:Refresh() end)
+        end
     end,
 
     Restricted=function(self)
@@ -179,7 +183,9 @@ NemUI.Modules:Register("announcements",{
         local player=A:Text(UnitFullName("player"),80)
         local link
         if C_Spell.GetSpellLink then local ok,value=pcall(C_Spell.GetSpellLink,id); if ok then link=A:Text(value) end end
-        local text,renderError=A:Render(rule.template,{spell=metadata.name,link=link,target=target,player=player,stage=A.stages[stage],spellID=tostring(id)})
+        local name=metadata.name
+        if id ~= base then local ok,value=pcall(C_Spell.GetSpellName,id); if ok then name=A:Text(value,160) or name end end
+        local text,renderError=A:Render(rule.template,{spell=name,link=link,target=target,player=player,stage=A.stages[stage],spellID=tostring(id)})
         if not text then self:Status(renderError); return end
         local channel,routeError=self:Route(rule)
         if not channel then
@@ -214,5 +220,5 @@ NemUI.Modules:Register("announcements",{
         end
     end,
     OnOptionsChanged=function(self) self:Guard(function() self:RefreshIndex(); self:Status("Settings applied; old cast targets were discarded.") end) end,
-    OnDisable=function(self) self.targets={}; self.targetOrder={}; self.index={}; self.transitions={} end,
+    OnDisable=function(self) self.statusTimer=nil; self.targets={}; self.targetOrder={}; self.index={}; self.transitions={} end,
 })
