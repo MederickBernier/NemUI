@@ -32,6 +32,17 @@ function Tools:Money(copper)
     return string.format("%dg %ds %dc",math.floor(copper/10000),math.floor(copper%10000/100),copper%100)
 end
 
+function Tools:ValidateIDs(values)
+    if type(values) ~= "table" then return false,"Invalid ID list." end
+    local total,active=0,0
+    for key,value in pairs(values) do
+        total=total+1; if value == true then active=active+1 end
+        if total > 500 or active > 100 then return false,"Use up to 100 enabled IDs. Reset this module's scope to clear an oversized stored list." end
+        if type(key) ~= "string" or not key:match("^%d+$") or not self:ID(tonumber(key)) or tostring(tonumber(key)) ~= key or type(value) ~= "boolean" then return false,"IDs must be positive whole numbers with true/false values." end
+    end
+    return true
+end
+
 function Tools:SameCVar(a,b)
     if a == nil or b == nil then return a == b end
     return tostring(a) == tostring(b) or (tonumber(a) ~= nil and tonumber(a) == tonumber(b))

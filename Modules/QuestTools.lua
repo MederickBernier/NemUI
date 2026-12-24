@@ -8,13 +8,7 @@ NemUI.Modules:Register("questTools",{
     ValidateOptions=function(self,o)
         local ok,err=T:Validate(o,{"accept","turnIn","gossip","includeTrivial"})
         if not ok then return false,err end
-        if type(o.gossipIDs) ~= "table" then return false,"Invalid gossip allow list." end
-        local count=0
-        for id,value in pairs(o.gossipIDs) do
-            count=count+1
-            if count > 100 or type(id) ~= "string" or not id:match("^%d+$") or not T:ID(tonumber(id)) or type(value) ~= "boolean" then return false,"Use at most 100 valid gossip option IDs." end
-        end
-        return true
+        return T:ValidateIDs(o.gossipIDs)
     end,
 
     Once=function(self,key,callback)

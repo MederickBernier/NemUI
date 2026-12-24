@@ -40,13 +40,14 @@ NemUI.Modules:Register("fishing",{
     end,
 
     Known=function(self)
-        return IsPlayerSpell and (IsPlayerSpell(SPELL) or IsPlayerSpell(7620))
+        local known=C_SpellBook and C_SpellBook.IsSpellKnown or IsPlayerSpell
+        return known and (T:True(known(SPELL)) or T:True(known(131476)) or T:True(known(7620)))
     end,
 
     Channel=function(self)
         local name,_,_,_,_,_,_,id=UnitChannelInfo("player")
         id=T:Number(id)
-        return id == SPELL or id == 7620 or (T:Text(name) and name == C_Spell.GetSpellName(SPELL)) or false
+        return id == SPELL or id == 131476 or id == 7620 or (T:Text(name) and name == C_Spell.GetSpellName(SPELL)) or false
     end,
 
     CleanupControls=function(self)
@@ -106,7 +107,7 @@ NemUI.Modules:Register("fishing",{
         self.button:SetBackdrop({bgFile="Interface/Buttons/WHITE8X8",edgeFile="Interface/Buttons/WHITE8X8",edgeSize=1})
         self.button:SetBackdropColor(0.035,0.045,0.07,0.94); self.button:SetBackdropBorderColor(0.62,0.55,1,1)
         self.button.label=self.button:CreateFontString(nil,"OVERLAY","GameFontNormal"); self.button.label:SetPoint("CENTER")
-        self.button:RegisterForClicks("AnyUp"); self.button:SetAttribute("useOnKeyDown",false); self.button:SetAttribute("spell",SPELL)
+        self.button:RegisterForClicks("AnyUp"); self.button:SetAttribute("useOnKeyDown",false); self.button:SetAttribute("spell",C_Spell.GetSpellName(SPELL))
         self.bindingOwner:SetFrameRef("cast",self.button)
         self.bindingOwner:SetAttribute("_onstate-fishingcombat",[[
             if newstate == "combat" then self:ClearBindings(); self:GetFrameRef("cast"):Hide() end

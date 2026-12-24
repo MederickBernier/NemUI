@@ -6,13 +6,14 @@ NemUI.Modules:Register("craftingOrders",{
     defaultEnabled=false,defaults={detailTooltip=true},
     ValidateOptions=function(self,o) return T:Validate(o,{"detailTooltip"}) end,
 
-    ApplyCell=function(self,cell,data)
+    ApplyCell=function(self,cell,data,fromPopulate)
         if not self.enabled or NemUI:IsInCombat() or not cell.Text or not data or not data.option then return end
         local order=data.option
         local state=T:Number(order.reagentState)
         local text=state == 0 and "|cff66dd99All|r" or (state == 1 and "|cffffcc66Some|r" or (state == 2 and "|cffff7777None|r" or "|cffaaaaaaUnknown|r"))
         local previous=self.cells[cell]
         local current=cell.Text:GetText()
+        if previous and not fromPopulate and (previous.yielded or current ~= previous.applied) then previous.yielded=true; return end
         self.cells[cell]={baseline=previous and current == previous.applied and previous.baseline or current,applied=text,data=data}
         cell.Text:SetText(text)
     end,
@@ -52,7 +53,7 @@ NemUI.Modules:Register("craftingOrders",{
             if frame.ReagentsContainer and frame.Text and type(frame.Populate) == "function" then
                 if not self.hooked[frame] then
                     self.hooked[frame]=true
-                    hooksecurefunc(frame,"Populate",function(cell,data) if self.enabled then self:ApplyCell(cell,data) end end)
+                    hooksecurefunc(frame,"Populate",function(cell,data) if self.enabled then self:ApplyCell(cell,data,true) end end)
                     frame:HookScript("OnEnter",function(cell) self:Tooltip(cell) end)
                     frame:HookScript("OnLeave",function(cell) if self.enabled and GameTooltip:IsOwned(cell) then GameTooltip:Hide() end end)
                 end

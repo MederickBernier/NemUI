@@ -1149,11 +1149,11 @@ class ToolsChecks(unittest.TestCase):
             Test:OpenMerchant(); Test:Advance(1)
             assert(Test.repairs[1] == true and Test.repairCost == 0)
             Test:CloseMerchant(); Test.repairCost=1000; Test.guildFailure=true
-            Test:OpenMerchant(); Test:Advance(1)
+            Test:OpenMerchant(); Test:Advance(2)
             assert(Test.repairs[2] == true and Test.repairs[3] == false and Test.repairCost == 0)
             Test:CloseMerchant(); Test.repairCost=1000
             assert(NemUI.Profiles:SetModuleOption("vendor","personalFallback",false))
-            Test:OpenMerchant(); Test:Advance(1)
+            Test:OpenMerchant(); Test:Advance(2)
             assert(Test.repairCost == 1000 and NemUI.Modules.registry.vendor.session.repairFailed)
             assert(#NemUI.errors == 0)
         ''')
@@ -1337,6 +1337,7 @@ class ToolsChecks(unittest.TestCase):
             cell.Populate=function() end; cell.rowData={option={reagentState=2}}; cell.Text:SetText("None")
             assert(NemUI.Profiles:SetModuleEnabled("craftingOrders",true))
             cell.Text:SetText("Another addon label")
+            Test:Advance(2); assert(cell.Text:GetText() == "Another addon label")
             assert(NemUI.Profiles:SetModuleEnabled("craftingOrders",false))
             assert(cell.Text:GetText() == "Another addon label" and #NemUI.errors == 0)
         ''')
@@ -1377,6 +1378,76 @@ class ToolsChecks(unittest.TestCase):
             Test.summoner="Friend-Realm"; Test.summonTime=30; Test:Fire("CONFIRM_SUMMON")
             assert(NemUI.Profiles:SetModuleEnabled("acceptance",false)); Test:Advance(1)
             assert(not Test.summons and #NemUI.errors == 0)
+        ''')
+
+    def test_delayed_guild_repair_does_not_spend_personal_funds(self):
+        self.login()
+        self.run_lua('''
+            Test.repairCost=1000; Test.guildRepair=true; Test.guildAllowance=-1; Test.guildBalance=5000; Test.repairDelay=0.6
+            assert(NemUI.Profiles:SetModuleOption("vendor","repair",true))
+            assert(NemUI.Profiles:SetModuleEnabled("vendor",true))
+            local balance=Test.balance
+            Test:OpenMerchant(); Test:Advance(2)
+            assert(#Test.repairs == 1 and Test.repairs[1] == true and Test.balance == balance)
+            assert(NemUI.Modules.registry.vendor.session.guild and #NemUI.errors == 0)
+        ''')
+
+    def test_fishing_uses_current_spellbook_without_deprecated_global(self):
+        self.login()
+        self.run_lua('''
+            IsPlayerSpell=nil
+            assert(NemUI.Profiles:SetModuleEnabled("fishing",true))
+            local f=NemUI.Modules.registry.fishing
+            assert(f:Toggle() and f.button:GetAttribute("spell") == "Fishing")
+            Test.channel=true; Test.channelID=131476; Test:Fire("UNIT_SPELLCAST_CHANNEL_START","player")
+            assert(f.channeling and #NemUI.errors == 0)
+        ''')
+
+    def test_vendor_waits_for_observed_sale_and_skips_refundable_or_unloaded_items(self):
+        self.login()
+        self.run_lua('''
+            Test:Junk(1,1); Test:Junk(2,2,{refund={refundSeconds=300}}); Test:Junk(3,3)
+            Test.itemData[3].unloaded=true; Test.saleDelay=0.6
+            assert(NemUI.Profiles:SetModuleOption("vendor","sellJunk",true))
+            assert(NemUI.Profiles:SetModuleEnabled("vendor",true))
+            Test:OpenMerchant(); Test:Advance(0.5)
+            assert(#Test.sales == 1 and NemUI.Modules.registry.vendor.session.items == 0)
+            Test:Advance(2)
+            assert(NemUI.Modules.registry.vendor.session.items == 2 and #Test.sales == 1)
+            assert(Test.bags[0][2] and Test.bags[0][3] and #NemUI.errors == 0)
+        ''')
+
+    def test_tool_preferences_inherit_and_export_without_live_session_state(self):
+        self.login()
+        self.run_lua('''
+            local p=NemUI.Profiles
+            assert(p:SetModuleOption("fishing","key","F8"))
+            assert(p:SetScope("character")); assert(p:SetModuleOption("vendor","excludedItems",{["123"]=true}))
+            assert(p:SetScope("specialization")); assert(p:SetModuleOption("fishing","sfxVolume",0.8))
+            assert(p:SetModuleEnabled("fishing",true)); assert(NemUI.Modules.registry.fishing:Toggle())
+            local exported=assert(p:Export()); assert(p:Import("Tools setup",exported))
+            assert(not NemUI.Modules.registry.fishing.active)
+            assert(NemUI.profile.modules.fishing.options.key == "F8")
+            assert(NemUI.profile.modules.fishing.options.sfxVolume == 0.8)
+            assert(NemUI.profile.modules.vendor.options.excludedItems["123"])
+            assert(p:Select("Default")); assert(p:SetScope("account"))
+            assert(NemUI.profile.modules.fishing.options.sfxVolume == 1 and not NemUI.profile.modules.vendor.options.excludedItems["123"])
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_replacing_id_lists_counts_enabled_ids_and_preserves_sparse_disables(self):
+        self.login()
+        self.run_lua('''
+            NemUI.Options:OpenTools("vendor")
+            local first,second={},{}
+            for i=1,100 do first[i]=tostring(i); second[i]=tostring(i+100) end
+            local o=NemUI.Options
+            o.vendorIDs:SetText(table.concat(first,",")); assert(o:SaveIDs("vendor","excludedItems",o.vendorIDs))
+            o.vendorIDs:SetText(table.concat(second,",")); assert(o:SaveIDs("vendor","excludedItems",o.vendorIDs))
+            local ids=NemUI.profile.modules.vendor.options.excludedItems
+            assert(ids["1"] == false and ids["101"] == true)
+            assert(not NemUI.Profiles:SetModuleOption("vendor","excludedItems",{["001"]=true}))
+            assert(#NemUI.errors == 0)
         ''')
 
 

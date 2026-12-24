@@ -16,13 +16,17 @@ C_Container={
     GetContainerItemInfo=function(bag,slot) return Test.bags[bag] and Test.bags[bag][slot] end,
     GetContainerItemQuestInfo=function(bag,slot) return {isQuestItem=(Test.bags[bag][slot] or {}).quest == true} end,
     GetContainerItemEquipmentSetInfo=function(bag,slot) return (Test.bags[bag][slot] or {}).inSet == true end,
+    GetContainerItemPurchaseInfo=function(bag,slot) return (Test.bags[bag][slot] or {}).refund end,
     UseContainerItem=function(bag,slot)
         assert(MerchantFrame:IsShown() and not Test.combat)
         local info=Test.bags[bag][slot]
         Test.sales[#Test.sales+1]=info.itemID
         if Test.saleFailure then return end
-        Test.balance=Test.balance+info.stackCount*Test.itemData[info.itemID].price
-        Test.bags[bag][slot]=nil
+        local function apply()
+            Test.balance=Test.balance+info.stackCount*Test.itemData[info.itemID].price
+            Test.bags[bag][slot]=nil
+        end
+        if Test.saleDelay then C_Timer.NewTimer(Test.saleDelay,apply) else apply() end
     end,
 }
 C_Item={GetItemInfo=function(id)
@@ -41,9 +45,12 @@ function RepairAllItems(guild)
     assert(MerchantFrame:IsShown() and not Test.combat)
     Test.repairs=Test.repairs or {}; Test.repairs[#Test.repairs+1]=guild
     if Test.repairFailure or (guild and Test.guildFailure) then return end
-    if guild then Test.guildBalance=Test.guildBalance-Test.repairCost
-    else Test.balance=Test.balance-Test.repairCost end
-    Test.repairCost=0
+    local function apply()
+        if guild then Test.guildBalance=Test.guildBalance-Test.repairCost
+        else Test.balance=Test.balance-Test.repairCost end
+        Test.repairCost=0
+    end
+    if Test.repairDelay then C_Timer.NewTimer(Test.repairDelay,apply) else apply() end
 end
 function Test:OpenMerchant() MerchantFrame:Show(); self:Fire("MERCHANT_SHOW") end
 function Test:CloseMerchant() MerchantFrame:Hide(); self:Fire("MERCHANT_CLOSED") end
@@ -137,4 +144,5 @@ function Test:Fire(event,...)
 end
 C_Spell=C_Spell or {}; C_Spell.GetSpellName=function(id) return (id == 131474 or id == 7620) and "Fishing" or "Other spell" end
 function IsPlayerSpell(id) return not Test.noFishing and (id == 131474 or id == 7620) end
-function UnitChannelInfo() if Test.channel then return "Fishing",nil,nil,0,20000,false,false,131474 end end
+C_SpellBook={IsSpellKnown=function(id) return not Test.noFishing and (id == 131474 or id == 131476 or id == 7620) end}
+function UnitChannelInfo() if Test.channel then return "Fishing",nil,nil,0,20000,false,false,Test.channelID or 131474 end end

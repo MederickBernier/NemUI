@@ -9,13 +9,8 @@ NemUI.Modules:Register("vendor",{
     ValidateOptions=function(self,o)
         local ok,err=T:Validate(o,{"sellJunk","repair","guildFunds","personalFallback","protectEquipment","summary"},{maxStacks={1,12}})
         if not ok then return false,err end
-        if o.maxStacks % 1 ~= 0 or type(o.excludedItems) ~= "table" then return false,"Invalid vendor exclusions or stack limit." end
-        local count=0
-        for key,value in pairs(o.excludedItems) do
-            count=count+1
-            if count > 100 or type(key) ~= "string" or not key:match("^%d+$") or not T:ID(tonumber(key)) or type(value) ~= "boolean" then return false,"Use at most 100 valid excluded item IDs." end
-        end
-        return true
+        if o.maxStacks % 1 ~= 0 then return false,"Invalid vendor stack limit." end
+        return T:ValidateIDs(o.excludedItems)
     end,
 
     MerchantOpen=function(self)
@@ -46,19 +41,43 @@ NemUI.Modules:Register("vendor",{
         return info,price
     end,
 
-    ConfirmSale=function(self)
+    ConfirmSale=function(self,wait)
         local pending=self.pendingSale
-        if not pending then return end
-        self.pendingSale=nil
+        if not pending then return true end
         local now=C_Container.GetContainerItemInfo(pending.bag,pending.slot)
         local remaining=now and now.itemID == pending.id and T:Number(now.stackCount,pending.count) or 0
         local sold=math.max(0,pending.count-remaining)
         if T:Number(GetMoney(),0)-pending.balance < sold*pending.price then sold=0 end
+        if sold == 0 and wait and (pending.retries or 0) < 5 then pending.retries=(pending.retries or 0)+1; return false end
+        self.pendingSale=nil
         if sold > 0 then
             self.session.items=self.session.items+sold
             self.session.stacks=self.session.stacks+1
             self.session.money=self.session.money+sold*pending.price
         end
+        return true
+    end,
+
+    CheckRepair=function(self,token,pending)
+        if not self.session or self.session.token ~= token then return end
+        if not self:MerchantOpen() or T:Paused(self:GetOptions()) then self:Report(); return end
+        local remaining=T:Number(GetRepairAllCost())
+        if remaining == 0 then
+            self.session.repair=pending.cost; self.session.guild=pending.guild
+            self:Report(); return
+        end
+        if pending.attempts < 3 then
+            pending.attempts=pending.attempts+1
+            self:After(0.35,function(module) module:CheckRepair(token,pending) end)
+            return
+        end
+        if pending.guild and remaining and remaining > 0 and self:GetOptions().personalFallback and T:Number(GetMoney(),0) >= remaining then
+            RepairAllItems(false)
+            local fallback={cost=remaining,guild=false,attempts=1}
+            self:After(0.35,function(module) module:CheckRepair(token,fallback) end)
+            return
+        end
+        self.session.repairFailed=true; self:Report()
     end,
 
     Repair=function(self)
@@ -74,21 +93,23 @@ NemUI.Modules:Register("vendor",{
         end
         if guild then
             RepairAllItems(true)
-            local remaining=T:Number(GetRepairAllCost(),cost)
-            if remaining == 0 then self.session.repair=cost; self.session.guild=true; return end
-            cost=remaining
-        end
-        if (not o.guildFunds or o.personalFallback) and T:Number(GetMoney(),0) >= cost then
+        elseif (not o.guildFunds or o.personalFallback) and T:Number(GetMoney(),0) >= cost then
             RepairAllItems(false)
-            if T:Number(GetRepairAllCost(),cost) == 0 then self.session.repair=cost; self.session.guild=false; return end
-        end
-        self.session.repairFailed=true
+        else self.session.repairFailed=true; return end
+        local token=self.session.token
+        self:After(0.35,function(module) module:CheckRepair(token,{cost=cost,guild=guild,attempts=1}) end)
+        return true
     end,
 
     Finish=function(self,closed)
         if not self.session then return end
         self:ConfirmSale()
-        if not closed then self:Repair() end
+        if not closed and self:Repair() then return end
+        self:Report()
+    end,
+
+    Report=function(self)
+        if not self.session then return end
         local s=self.session
         if not s.reported and self:GetOptions().summary then
             if s.items > 0 then NemUI:Print("Sold " .. s.items .. " junk items (" .. s.stacks .. " stacks): " .. T:Money(s.money) .. ".") end
@@ -101,7 +122,7 @@ NemUI.Modules:Register("vendor",{
 
     Step=function(self,token)
         if not self.session or self.session.token ~= token then return end
-        self:ConfirmSale()
+        if not self:ConfirmSale(true) then self:After(0.2,function(module) module:Step(token) end); return end
         if not self:MerchantOpen() or T:Paused(self:GetOptions()) or (CursorHasItem and CursorHasItem()) then self:Finish(true); return end
         local o=self:GetOptions()
         if o.sellJunk then
@@ -129,6 +150,7 @@ NemUI.Modules:Register("vendor",{
 
     OnEnable=function(self)
         self:RegisterEvent("MERCHANT_SHOW",function(module)
+            module:Finish(true); module.pendingSale=nil
             module.token=(module.token or 0)+1
             module.session={token=module.token,items=0,stacks=0,money=0,attempted={}}
             local token=module.token
