@@ -1,8 +1,8 @@
-# Phase 0.8 validation (including core/layout/quest/tool/messenger regressions)
+# Phase 0.9 validation (including core/layout/quest/tool/messenger/character regressions)
 
 ## Automated results
 
-141 Lua 5.1 checks pass for phase 0.8, including 20 character checks. All runtime
+163 Lua 5.1 checks pass for phase 0.9, including 20 character and 22 bag checks. All runtime
 files were loaded from the manifest by the harness. Profile input fuzz checks use 200 deterministic
 malformed strings. Git whitespace checks passed.
 
@@ -59,7 +59,7 @@ auto-open, scrolled unread history, native composer opening, standard-link allow
 list, texture stripping, combat/layout suspension, reviewed clearing and partial
 window failure cleanup. No live whispers were sent by the harness.
 
-Announcement removal coverage loads an old enabled rule, opens all nine
+Announcement removal coverage loads an old enabled rule, opens all ten
 settings pages and transfers the older profile while preserving its inert data.
 No announcement module/page exists, cast events produce no chat output and the
 retired commands receive the normal unknown-command response. The original 21
@@ -76,6 +76,17 @@ refresh/data requests, layout scaling/scrolling, tooltip/cursor/native controls,
 scoped preferences, export isolation and partial/disabled cleanup. All equipment
 calls are mocked; no actual game equipment or existing addon settings were changed.
 
+Bag coverage includes carried/reagent capacity, independent empty-slot identity,
+unknown/secret/error fields, GUID/link/count signatures, literal filters, favorite/
+category preferences and pending item data. Native item-button contracts exercise
+clicks, guarded cursor drops, native confirmation delegation, locks and stale
+splits/rows. Sort checks require current reviewed contents and no cursor/locks/
+vendor work. Ownership tests cover loaded competitors, optional native routes,
+nested combat/bank/non-carried fallback, external writes and deferred restoration.
+Commands/scopes/export isolation, settings, hidden refresh/request bounds, profile
+reapply, UI permission boundaries and redacted failures are checked. Every bag
+item/split/sort handler is mocked; the harness performed no live inventory action.
+
 These are behavioral checks using a WoW API mock. No in-game validation has been
 performed by the development harness.
 
@@ -85,7 +96,7 @@ performed by the development harness.
   NemUI is available and enabled in the AddOns list.
 - [ ] Log in and run `/nemui status`. Verify readiness, the character/spec label,
   current profile and one active launcher module without new Lua errors.
-- [ ] Open `/nemui`, navigate all nine pages and the Quests, Tools, Messenger and Character sections, move the window and close with
+- [ ] Open `/nemui`, navigate all ten pages and the Quests, Tools, Messenger, Character and Bags sections, move the window and close with
   Escape. Check that text and controls fit at the actual display/UI scale.
 - [ ] Change accent and scale; verify the launcher and settings styling update.
 - [ ] Open NemUI through the native AddOns settings entry.
@@ -338,7 +349,7 @@ continue using fixtures/mocks; do not send test whispers through tools.
 ## Announcement removal acceptance
 
 - [ ] Restart WoW so an already-loaded copy of the old module is unloaded.
-- [ ] Open `/nemui`: nine pages, no Announcements page/module and no new Lua errors.
+- [ ] Open `/nemui`: ten pages, no Announcements page/module and no new Lua errors.
 - [ ] Check a profile created by build 0.7.0, including a previously enabled spell.
   Other modules/settings should load normally; casting must not trigger a NemUI
   spell announcement. Do not delete the profile to handle its retired preferences.
@@ -346,8 +357,8 @@ continue using fixtures/mocks; do not send test whispers through tools.
   removed page or invoke an output path.
 - [ ] Verify existing RSA settings/enabled state remain unchanged.
 
-Character/stats are implemented with the live checks below pending. Bags and
-bank/alt inventory remain planned in [the revised plan](CHARACTER-INVENTORY-PLAN.md).
+Character/stats and carried bags are implemented with live acceptance pending;
+bank/alt inventory remains planned in [the revised plan](CHARACTER-INVENTORY-PLAN.md).
 WorldFrame rendering/protected-frame acceptance remains pending above.
 
 ## Live character stats and gear acceptance
@@ -356,7 +367,7 @@ Repeat on Neiwa, Elunarÿa and Maranzya. Equipment actions here must be delibera
 in-game checks by the user, with chosen sets whose intended contents are known.
 Automated development checks continue to use mocks only.
 
-- [ ] Restart WoW for the new files. Run `/nemui version` (0.8.0-dev). The Character
+- [ ] Restart WoW for the new files. Run `/nemui version` (0.9.0-dev). The Character
   module starts off and the window stays closed on enable/login. No native key or
   existing addon setting should change.
 - [ ] `/nemui character` opens settings while disabled; enable, then use it to
@@ -418,3 +429,90 @@ Automated development checks continue to use mocks only.
 DR math, stat-weight/upgrade optimization, inspect databases and appearance-studio
 replacement are outside this build. Keep existing specialist addons available
 until the chosen stats/gear workflows pass these live checks on all three characters.
+
+## Live carried-bags acceptance
+
+Repeat on Neiwa, Elunarÿa and Maranzya. Start with harmless known items and manual
+moves. Keep the existing bag addon installed until acceptance passes, but only
+one bag UI should own the carried-bag workflow during a replacement test. Automated
+development uses fixtures/mocks; tools must not perform live item transactions.
+
+- [ ] Restart for the added runtime files. `/nemui version` should show 0.9.0-dev.
+  Bags starts disabled and closed. `/nemui bags` opens settings while disabled;
+  `/nemui bags settings` always opens settings and `/nemui bags native` offers
+  the original/current bag controls.
+- [ ] Verify the loaded-owner blocked reason without altering another addon's
+  saved profiles. Manually release the selected competing bag UI and reload,
+  then enable NemUI. It must not open/use/sell/equip/split/sort an item on enable.
+- [ ] Open/close via command/settings/Escape. With routing off, normal native keys
+  stay native, and opening native bags should close NemUI rather than leave two
+  held-bag windows. Native frames/positions/filters must remain unchanged.
+- [ ] Check actual backpack, ordinary bags and reagent bag counts and identity.
+  Compare occupied/empty/free slots against native data. Include unused bag
+  sockets, full bags, specialty restrictions and bag replacement/size changes.
+- [ ] Test delayed/missing item details with a known native ID, missing/secret ID,
+  lock transitions and failed data reads. No incomplete read may become a false
+  empty drop target or a confident free-space count.
+- [ ] Check long/localized item/bag names, literal punctuation searches, ID/type
+  searches and combined category/quality/bag filters. Verify grouped name/slot
+  ordering, paging/scrolling, empty-slot visibility and no physical movement.
+- [ ] Resize/font/UI-scale and viewport-bound changes; test minimum/maximum icon
+  and window sizes, fitting, dragging/locking, every settings tab and category
+  order. All pooled item buttons must retain the actual bag/slot they represent.
+- [ ] Hover and middle-click for details without using an item. Verify binding,
+  equipment-set, reagent, quality/item-level and transmog-source indicators against
+  current native data. Unknown does not mean uncollected or unbound. Check source
+  variants; no appearance-wide/pet/toy/mount ownership claim should appear.
+- [ ] Test native item links/previews, left pickup/drop, swaps, right item use and
+  manual equip on chosen harmless items outside combat. Confirm that the native
+  client remains responsible for allowed item actions and confirmation dialogs.
+- [ ] Test native bind/refund/tradeability/unique-equip and specialty-bag failure
+  cases deliberately, cancelling where appropriate. Neither a cancelled dialog
+  nor an unavailable native API should produce retries or bypass confirmations.
+- [ ] Open a split on a known stack; test valid/invalid quantities and cancellation.
+  Change contents/page/filter, reuse its button, hide/disable or enter combat
+  before confirmation. The old split must close/refuse; it must never split the
+  item that later occupies that button.
+- [ ] Change a slot's ID, exact link, GUID or count while displayed. Old controls
+  and tooltips must become unavailable until refresh; a stale click must not use
+  the replacement stack. Unknown identity/cursor/native locks must refuse actions.
+- [ ] Favorite and lock item IDs in the current profile scope. Confirm carried
+  copies/rule badges, cursor-item lock protection and explicit unlock behavior.
+  A display category named Favorites must not silently become a protected ID.
+- [ ] With existing Vendor tools deliberately configured, confirm favorites/locks
+  and Vendor exclusions protect future automatic junk checks, including with the
+  bags UI off. Protection cannot reverse an already-requested native sale.
+  Other addons/native manual rules must remain unchanged.
+- [ ] Review Sort bags... before confirming. It must be inert before confirmation,
+  reject stale contents/spec/profile/cursor/locks/vendor work and submit at most
+  once. Verify the actual native sort obeys native bag rules; logical categories
+  must not be represented as a physical sorting policy.
+- [ ] Opt into native routing only after standalone acceptance. Verify native
+  backpack/all-bag/individual-held-bag open/toggle/close calls and existing keys,
+  automatic frame-origin openings/closings and unrelated frame closes. No saved
+  key binding should be rewritten.
+- [ ] Verify combat, bank, non-carried bag and UI/game-rule fallback. Nested native
+  calls must stay native, including open/close after a bank session. A native
+  fallback should not cause NemUI to reappear over the native bags after combat.
+- [ ] Check a later function writer/known competitor and disable/error cleanup.
+  NemUI must yield, preserve later writes, leave old wrappers inert and defer
+  protected restoration in combat. Repeated enable/disable must not accumulate
+  active observers, old reviews, item timers or lost native controls.
+- [ ] Check hidden UI/cinematics/Edit Mode, loading screens, scale/resolution,
+  display permissions and combat/profile transitions. Hidden windows must not
+  scan/poll; Fresh data should resume only in an allowed context.
+- [ ] Use Refresh for delayed/failed item metadata. Verify bounded requests and
+  no repeated load loop while idle/hidden with normal in-game diagnostics.
+- [ ] Copy/export/import/reset account/character/spec preferences. Favorite/rule
+  IDs and layout should transfer; observed inventory/GUIDs/counts, selections,
+  search/filter state and action reviews should not become profile data.
+- [ ] Reapply/change profiles while the panel is open. It may close, but must not
+  open native bags merely due to a reapply while Bags remains enabled. Explicit
+  disable/error must release its controls and restore native access.
+- [ ] Review actual performance, BugSack and taint reports on all three characters
+  before retiring the original bag UI. Native template/handler compatibility and
+  gamepad/other-addon behaviors are not proven by the desktop Lua mocks.
+
+Character/Warband bank views, dated alt snapshots, advanced physical sorting,
+mail/guild-bank/auction inventory sources and general collection tracking remain
+outside phase 0.9. Earlier live acceptance remains required for existing modules.

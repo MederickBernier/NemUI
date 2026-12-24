@@ -5,10 +5,10 @@
 The user has dropped RSA replacement as a release goal and asked to revisit
 character stats, bags/inventory and deferred features. This is a scope review;
 phase 0.8 now implements the character/stats panel with automated coverage and
-live acceptance pending. Bags, bank/alt inventory and the later tools remain
-planned. The announcement module, settings and commands have been removed in
-`7b0bc88`; the previous full build remains
-available at commit `3915bff`. Existing addons and WTF settings are unchanged.
+live acceptance pending. Phase 0.9 implements carried bags with mocked coverage;
+bank/alt inventory and later tools remain planned. The announcement module,
+settings and commands have been removed in `7b0bc88`; the previous full build
+remains available at commit `3915bff`. Existing addons and WTF settings are unchanged.
 
 The review uses installed addon descriptions, the three characters' AddOns.txt
 files, and selected character/stat/talent/interface SavedVariables. An enabled
@@ -75,6 +75,10 @@ exercise gear/spec/form changes, delayed item data, combat, disable and reload.
 Never retain a stale stat as a current measurement after its source is unavailable.
 
 ## Phase 0.9: bags
+
+Implemented in 0.9.0-dev with 22 bag checks and 163 checks overall. Native item
+operations/routing are mocked; live acceptance remains pending. See README.md
+and VALIDATION.md for activation, behavior and boundaries.
 
 Build the UI and data model from Blizzard interfaces. A single installation can
 have several small modules; bundling does not justify a monolithic inventory engine.

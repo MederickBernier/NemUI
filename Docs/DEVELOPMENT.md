@@ -442,6 +442,80 @@ or exported; stats, equipped items, comparisons and set selections have no saved
 storage. Disable clears observations/events/timers, hides the independent window
 and releases layout membership. Native character UI requires no restoration.
 
+## Bags model, actions and ownership
+
+Core/Bags.lua uses the shared plain-value reader from Core/Character.lua. It scans
+only carried bag indices (current client total, bounded to 0..8), with at most 128
+slots per bag. Negative bank IDs are not scanned. Every empty slot requires both
+successful empty container-detail and independent item-ID reads; missing detail
+with a live ID is unavailable/loading, not a drop target. Failed/secret/nonfinite
+fields remain unknown. Free-space totals are withheld after incomplete or
+inconsistent reads; specialty-bag family information is retained separately.
+
+Occupied signatures contain bag/slot, live ID, exact link, stack count, nonempty
+plain item GUID and current bag capacity. Native locks and required plain item
+flags additionally gate actions. Read-only tooltip checks can inspect a native-
+locked item with a matching signature. Search is literal, filters are combined,
+and category/name ordering is purely a display transform. Observed binding,
+equipment-set, reagent and exact transmog-source information is optional; it is
+not a general collection database. Favorite/lock/rule maps are preference data.
+The existing vendor junk check consults favorites/locks even with the bags UI off.
+Protection cannot reverse a native item action already requested.
+
+Modules/Bags.lua has disabled defaults and an independent session model. One
+0.15-second timer coalesces visible data updates; invalidation immediately clears
+references, reviewed sorts, selection, owned tooltips and split dialogs. Hidden
+windows do not scan/poll. Item-load request identity is bounded to 64 IDs and
+Refresh permits a deliberate retry. There are no item-action/sort/retry timers.
+
+ActionAllowed requires enabled/visible state, native bag permission, no combat or
+pending profile, no unfinished NemUI vendor work, the exact current snapshot
+reference and a freshly matching slot. NemUI locks apply to both the target and
+an identified cursor item. Unknown cursor/identity/lock state blocks actions.
+The current ContainerFrameItemButtonMixin.OnClick handles left/right/modified
+clicks and drag/drop, including native confirmation behavior. A split callback
+captures its review and reference, then verifies dialog ownership/visibility,
+unchanged slot, current cursor and quantity before the original callback once.
+Row reuse, close, refresh and context changes invalidate the review.
+
+Native sorting has a separate review. The confirmation rechecks its profile,
+native spec and full fresh slot signature, rejects active locks/unknown data or
+vendor/cursor work, then calls SortBags once. Native sorting, favorite protection,
+and display categories are distinct mechanisms. A category named Favorites is
+not the favorite switch. Existing vendor exclusions remain their original scoped
+preference list; this module adds no seller or deletion workflow.
+
+Modules/BagsUI.lua uses native ContainerFrameItemButtonTemplate buttons parented
+to bag-ID frames with slot IDs, retaining native address semantics. A page has
+at most 96 pooled buttons and nine group headings; scrolling handles longer
+category layouts. Native item tooltips revalidate current slots. Middle click
+reviews details without using an item. Long details scroll; the shared layout
+provides bounds/suspension and a fit scale. Native frames are not reparented or
+reskinned. Unexpected UI/model exceptions use a redacting Guard and module cleanup.
+
+Modules/BagsRouting.lua is an optional, default-off lease on nine held-bag
+open/toggle/close functions. Captured originals execute through a nesting guard,
+so native fallbacks cannot re-enter NemUI via another routed function. Combat,
+bank/non-carried bags, inaccessible UI and unknown inputs use that native path.
+Frame-origin automatic closes affect only their own opening. Saved bindings and
+CVars are untouched. Secure visibility observers close NemUI if native bags open
+while routing is off; they become inert when the module is disabled.
+
+Only still-owned function references are restored. Later writers remain installed;
+NemUI yields and old wrappers become inert. Protected cleanup defers via shared
+layout restoration during combat. Explicit disable/error can reopen native bags;
+ordinary profile reapplication does not. Known loaded bag UI owners block enable
+and an ownership addon loaded later stops the module. These conservative checks
+are not a promise of compatibility with every external bag/key/UI implementation.
+
+Options/Bags.lua supplies layout/ownership, indicator and category-order tabs.
+Ordering must be a complete permutation. Existing bounded ID-list validation
+allows up to 100 enabled favorites/locks and 500 stored entries per list; item
+category overrides have at most 100 stored IDs including Auto entries. Scoped
+module reset clears its layer. Profiles export preferences and selected rule IDs,
+not observed bag contents, GUIDs/counts, search, selection or reviews. No saved
+inventory database is introduced before phase 0.10.
+
 ## Removed announcement module
 
 Build 0.7.1 removes the announcement core, runtime, editor, manifest entries and
@@ -472,7 +546,9 @@ python Tests/run.py --runtime-path C:/path/to/dev-tools
 The harness explicitly uses `lupa.lua51`. It loads actual runtime files from the
 manifest and exercises them with Tests/WoWMock.lua, Tests/QuestMock.lua,
 Tests/ToolsMock.lua and Tests/MessengerMock.lua. CharacterChecks additionally
-loads Tests/CharacterMock.lua for current-player item/stat/equipment APIs. No test file
+loads Tests/CharacterMock.lua for current-player item/stat/equipment APIs.
+BagsChecks additionally loads Tests/BagsMock.lua for inventory and native-control
+contracts. No test file
 is loaded by WoW. The checks cover lifecycle/error cleanup, dependency handling,
 inheritance/isolation, import validation, simulated reloads, settings actions,
 combat deferral, startup during combat, absent specializations, viewport geometry,
@@ -480,7 +556,7 @@ minimap metadata/zoom/restoration and conservative button collection. Quest chec
 cover watch/selection consistency, filters/sorting/pagination, delayed metadata,
 expiration, bounded scans, subscriber cleanup, map/waypoint guards, profile scopes,
 read-only combat data, settings actions and native tracker restoration. There are
-141 passing checks in build 0.8, including tool profile scopes/exports, secure
+163 passing checks in build 0.9, including tool profile scopes/exports, secure
 handler snippets, manual cast/double-click behavior, channel/key/CVar restoration,
 delayed vendor transactions, exclusions, acceptance/loot guards and native cell reuse.
 Messenger checks cover bounded storage/retention, character separation, profile
@@ -500,6 +576,14 @@ ignored slots, manual-action gates, API failures, delayed/bounded requests, live
 boundary invalidation, layout/scrolling, native tooltip/cursor/modified-click
 controls, commands/settings, profile scopes/export isolation and failure cleanup.
 All equipment APIs in these checks are mocks; no actual game equipment was moved.
+
+The 22 bag checks cover bounded carried/reagent scans, independent empty proof,
+plain/secret/error data, exact fingerprints, filters/rules, pending metadata,
+explicit native clicks/drops, lock/cursor checks, delayed split cancellation,
+reviewed sorting, vendor protection, request bounds, combat/UI/native fallback,
+conflicts, routing ownership/restoration/nesting, later writers, rule/profile
+exports, settings and redacted failures. Native item handlers are contract mocks;
+no actual item was used, equipped, sold, split, moved or sorted by these checks.
 
 The mock does not prove actual frame rendering, protected-action behavior,
 Blizzard template availability or compatibility with other addons. Those require
@@ -535,3 +619,7 @@ the [live checklist](VALIDATION.md).
 - [Equipment sets, ignored slots and swap events](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_APIDocumentationGenerated/EquipmentManagerDocumentation.lua)
 - [Specialization role and primary-stat metadata](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_APIDocumentationGenerated/SpecializationInfoDocumentation.lua)
 - [Current item-string fields and quality-color changes](https://warcraft.wiki.gg/wiki/ItemLink)
+
+- [Native bag lifecycle, item clicks and split handlers](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua)
+- [Native container item-button template](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_UIPanels_Game/Mainline/ContainerFrame.xml)
+- [Intrinsic item-button controls](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_ItemButton/Shared/ItemButtonTemplate.xml)

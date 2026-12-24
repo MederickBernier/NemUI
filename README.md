@@ -3,8 +3,8 @@
 Your interface. Your way.
 
 NemUI is a modular Retail WoW interface suite named for Neiwa, Elunarÿa and
-Maranzya. Version **0.8.0-dev** provides the core, profiles, layout, quest tools,
-fishing, conveniences, whisper messenger and an optional character stats/gear panel.
+Maranzya. Version **0.9.0-dev** provides the core, profiles, layout, quest tools,
+fishing, conveniences, whisper messenger, character stats/gear and optional bags.
 
 The active roadmap now prioritizes **character stats/gear, bags and bank/alt
 inventory**, followed by previously deferred tools. RSA replacement has been
@@ -28,6 +28,9 @@ button or **Options > AddOns > NemUI > Open NemUI**.
 | `/nemui character` | Toggle the character panel; open Character settings if disabled. |
 | `/nemui stats` or `/nemui gear` | Open the matching character view; open settings if disabled. |
 | `/nemui character settings` | Open Character settings. |
+| `/nemui bags` | Toggle carried bags; open Bags settings if disabled. |
+| `/nemui bags settings` | Open Bags settings. |
+| `/nemui bags native` | Close NemUI bags and open the native/current original bag controls. |
 | `/nemui status` | Print readiness, current profile/scope and module/error counts. |
 | `/nemui version` | Print the development version. |
 | `/nemui help` | List commands. |
@@ -49,9 +52,93 @@ the slash command and native settings entry remain available.
 - **Tools:** Fishing, Vendor, Quests / loot, and Other tools sections.
 - **Messenger:** window layout, opening/notification behavior and history privacy.
 - **Character:** panel layout, stat groups/order, role selection and gear details.
+- **Bags:** window/ownership, available item indicators and display-category order.
 
 The window is draggable by its header and closes with Escape. It scales down to
 fit the screen when necessary. Its position is session-only in this build.
+
+## Phase 0.9: carried bags
+
+Restart WoW for the new files, then open `/nemui bags`. Enable **Bags** after
+releasing the existing bag UI owner, then run the command again to open the
+window. It starts disabled and closed. NemUI conservatively blocks loaded bag
+UI addons such as Baganator/Bagnon/BetterBags and several full UI replacements;
+it does not change their settings or enabled states. Keep the current addon
+available until the live checks pass. Bank/Warband and offline alt inventory
+remain phase 0.10 work.
+
+The window combines backpack, equipped bags and the reagent bag. The header
+shows current capacity/free space; unknown or inconsistent reads do not become
+free slots. Specialty-bag capacity is not general-purpose space. An empty slot
+requires both an empty item-detail read and an independently empty native item
+ID. Items without enough current identity/permission information remain read-only.
+
+Search matches literal names, item IDs, bag names and available type labels.
+Category, quality and bag-number filters combine with it. Items are grouped in
+configurable display categories, then ordered by bag/slot or name. Results use
+scrolling and pages of up to 96 slots. A selected slot's details show its actual
+bag name and slot. Search/filter/page choices are session-only. Display grouping
+and filtering do not physically move anything.
+
+- Left-click/right-click and drag/drop delegate to the current native item
+  handler after NemUI rechecks the slot, GUID/link/count, native locks, cursor,
+  current context and its own item locks. Native confirmation dialogs remain in
+  control. These actions require a visible panel outside combat.
+- Native modified clicks provide link/preview/socket/split behavior when the
+  current client supports it. A stack split rechecks its original item and count
+  at confirmation; a closed dialog, data change or reused button cancels it.
+- **Middle-click** selects an item for read-only details and its rule buttons.
+  **Favorite ID**, **Lock NemUI actions**, **Category** and **Toggle vendor
+  exclusion** edit scoped preferences; they do not use/equip/move the item.
+- **Sort bags...** opens a review. **Sort once** rechecks contents/profile/spec,
+  cursor, native locks and current permissions before one native sort request.
+  Unknown items, active NemUI locks and unfinished NemUI vendor work block it.
+  The native sort uses native bag rules, independently of display categories.
+
+Favorites and NemUI action locks apply by item ID, across carried copies, and
+protect the existing NemUI automatic junk seller even while the bags UI is off.
+Locks also block NemUI drops involving a locked cursor item. They do not alter
+other addons, native sorting outside NemUI, or native manual item rules. Favorites
+alone do not prevent a deliberate native item action. Existing Vendor exclusions
+are separate; changing them in details uses the same Vendor preference list.
+A manual display-category override named Favorites does not grant protection.
+
+Available item-level, quality, binding, equipment-set, reagent and transmog-source
+indicators can be switched independently. Unknown data is labeled unavailable.
+The collection indicator means the exact reported transmog source is known; it
+does not infer appearance-wide, pet, mount, toy or other collection ownership.
+Native tooltips provide their normal additional details. No auto-delete path or
+second junk seller is added.
+
+**Route native bag open/close** is a separate opt-in, off by default. It routes
+held-bag open/toggle/close functions, so existing keyboard/bag-button calls can
+use NemUI without rewriting saved key bindings. Combat, bank, restricted/UI-hidden
+contexts and non-carried bag requests fall through to the captured native
+functions as a whole, including nested calls. A caller that opened the window
+can close its own automatic opening; unrelated callers do not close a manual one.
+Using a native fallback leaves native bags in charge until NemUI is opened again.
+**Native bags** or `/nemui bags native` always offers an explicit escape route.
+
+Routing ownership is reversible. On disable/error, NemUI restores only function
+references still matching its own writes, preserving a later writer. An externally
+changed route makes NemUI yield rather than overwrite it; resolve ownership before
+toggling routing off/on or reloading. Opening native bags with routing off closes
+the NemUI window. Native frames and their saved preferences are not reparented or
+reskinned by this module. Protected restoration waits for combat to end.
+
+Layout, category order, per-ID categories, favorites, locks and indicator choices
+follow account/character/spec scope. Up to 100 active favorite IDs, 100 active lock
+IDs and 100 stored category-rule IDs are supported. Rule/favorite IDs export as
+preferences; observed contents, GUIDs, counts, slot selections, searches and action
+reviews do not. A profile reapply closes the window without opening native bags
+merely because settings changed. Explicit disable/error restores native access.
+
+Bag events invalidate old controls immediately and coalesce visible refreshes.
+Hidden windows do not poll or scan contents. Item-data requests are bounded and
+coalesced; **Refresh** allows an explicit retry after a failed load. No item action,
+split or sort is queued or automatically retried. All development item operations
+were mocked; actual actions, confirmation dialogs, layout, keys and taint still
+require the [live checklist](Docs/VALIDATION.md).
 
 ## Phase 0.8: character stats and gear
 
@@ -136,7 +223,7 @@ removed feature nor requires deleting the rest of that profile.
 
 Restart WoW to unload code from an already-running session. Existing RSA and
 other addon settings have not been changed. Character stats/gear are implemented
-in 0.8; bags and bank/alt inventory follow, then the deferred tools in the roadmap.
+in 0.8 and carried bags in 0.9; bank/alt inventory follows, then the deferred tools.
 
 ## Phase 0.6: whisper messenger
 
@@ -493,13 +580,14 @@ world-view resizing, minimap layout/widgets/zoom, button drawer, quest objective
 tracker and world-quest browser with shared native tracking/map actions, fishing
 sessions, vendor/quest/loot helpers, acceptance and interface conveniences, and
 the native crafting-order reagent enhancement, whisper messenger and character
-stats/gear panel with raw item comparisons and manual equipment sets.
+stats/gear panel with raw item comparisons/manual sets, plus carried bags with
+scoped rules and guarded native item actions.
 
-Not yet implemented: bags and bank/alt inventory, stat optimization/DR calculations,
+Not yet implemented: bank/alt inventory, stat optimization/DR calculations,
 broader non-quest tracker categories and later convenience extensions. Existing addon
 settings and enabled states have not been changed.
 
-**141 Lua 5.1 checks pass.** They cover data and mocked API behavior, not actual
+**163 Lua 5.1 checks pass.** They cover data and mocked API behavior, not actual
 rendering, protected actions, taint or live client restrictions. Follow the
 [in-game checklist](Docs/VALIDATION.md) before treating the build as validated.
 

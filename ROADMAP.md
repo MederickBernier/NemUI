@@ -7,7 +7,7 @@ features into one coordinated addon. Spell announcements are outside the active
 release plan. It is named
 for **N**eiwa, **E**lunarÿa and **M**aranzya.
 
-## Current build: 0.8.0-dev
+## Current build: 0.9.0-dev
 
 ### Revised priorities
 
@@ -15,8 +15,8 @@ RSA replacement is no longer a release goal. Its module, settings and commands
 have been removed from this build. The phase 0.7 work remains recorded in Git;
 its implementation history below does not make it an active milestone.
 Character stats and gear, bags, bank/alt inventory, and previously deferred tools
-now take priority. Character stats/gear have an implementation and mocked
-coverage in 0.8; the following additions remain planned. See the
+now take priority. Character stats/gear and carried bags have implementations
+and mocked coverage in 0.8/0.9; bank/alt inventory and later tools remain planned. See the
 [settings review and revised scope](Docs/CHARACTER-INVENTORY-PLAN.md) for evidence,
 boundaries and acceptance checks.
 
@@ -57,21 +57,25 @@ its specialist addons.
 - [x] Add optional current-player stats/gear views with native averages, durability and reported enhancement details.
 - [x] Add explicit raw item comparisons, reviewed manual native equipment sets and bounded item-data requests.
 - [x] Add scoped Character settings and /nemui character / stats / gear commands.
-- [x] Execute 141 Lua 5.1 behavioral checks; chat and equipment actions remain mocked.
+- [x] Add a unified carried-bags window with literal search, filters, scoped favorites/categories and available item indicators.
+- [x] Delegate guarded native item actions, protect delayed splits and review manual native sorting.
+- [x] Add opt-in reversible native bag routing, ownership checks and native fallback.
+- [x] Add Bags settings and /nemui bags / settings / native commands.
+- [x] Execute 163 Lua 5.1 behavioral checks; chat, equipment and bag actions remain mocked.
 - [ ] Verify the current build loads and renders correctly in the actual game on all three characters.
 
-The core, profiles, layout, quests, fishing, conveniences, messenger and character
-stats/gear panel are implemented.
+The core, profiles, layout, quests, fishing, conveniences, messenger, character
+stats/gear panel and carried bags are implemented.
 New modules start disabled. Original addon profiles have not been imported.
-Bags and bank/alt inventory are planned next. DR calculations/optimization remain deferred. Broader non-quest
-tracker categories remain with Blizzard or existing addons.
+Bank/alt inventory is planned next. DR calculations/optimization remain deferred.
+Broader non-quest tracker categories remain with Blizzard or existing addons.
 The manifest targets the local client's saved interface version, 120107.
 
-Phases 0.2 through 0.6 and phase 0.8 are in the active build with automated coverage.
+Phases 0.2 through 0.6 and phases 0.8/0.9 are in the active build with automated coverage.
 The phase 0.7 announcement implementation is archived at `3915bff`; removal is
-recorded at `7b0bc88`. In-game layout, quest, fishing, convenience, messaging
-and character acceptance remains pending, including equipment actions, secure
-input and actual WorldFrame resizing.
+recorded at `7b0bc88`. In-game layout, quest, fishing, convenience, messaging,
+character and bags acceptance remains pending, including item actions/routing,
+secure input and actual WorldFrame resizing.
 See [README.md](README.md), [development notes](Docs/DEVELOPMENT.md) and
 [validation checklist](Docs/VALIDATION.md).
 
@@ -109,12 +113,16 @@ See [README.md](README.md), [development notes](Docs/DEVELOPMENT.md) and
 | Core/Character.lua | Plain-value current-player stats, equipped items, comparisons and set signatures. |
 | Modules/Character.lua / CharacterUI.lua | Scoped lifecycle, separate panel, bounded refresh and manual equipment actions. |
 | Options/Character.lua | Character layout, stat groups/order and available gear details. |
+| Core/Bags.lua | Bounded carried-slot reads, identity matching, categories/filtering and shared vendor protection. |
+| Modules/Bags.lua / BagsUI.lua | Native item-button window, fresh action guards, reviewed sorts and transient state. |
+| Modules/BagsRouting.lua | Optional function leases, whole-call native fallback and later-writer preservation. |
+| Options/Bags.lua | Bag layout/ownership, indicators and category-order controls. |
 | Tests/ | Lua 5.1 behavioral checks with an explicit WoW API mock. |
 | ROADMAP.md | Feature inventory, implementation phases and acceptance criteria. |
 
 For the first in-game check, restart WoW if it was already open when the folder
 was created, check NemUI in the AddOns list, log in and type `/nemui`. The expected
-response opens the settings window. `/nemui status` reports version 0.8.0-dev,
+response opens the settings window. `/nemui status` reports version 0.9.0-dev,
 active profile and module status. There is no automatic startup message.
 Reload and run `/nemui status` again;
 check for errors with the existing BugGrabber/BugSack tools.
@@ -144,7 +152,7 @@ are called out explicitly.
 ### Core, settings and profiles
 
 - [x] Central module registry with dependency ordering, enable/disable, error isolation and cleanup.
-- [x] Settings window with Overview, Modules, Profiles, Viewport, Minimap, Quests, Tools, Messenger and Character pages.
+- [x] Settings window with Overview, Modules, Profiles, Viewport, Minimap, Quests, Tools, Messenger, Character and Bags pages.
 - [ ] Searchable settings as the number of options grows.
 - [x] Named base profiles with account, character and specialization scopes.
 - [x] Copy, export, import and reset profiles; reset individual modules by scope.
@@ -296,18 +304,19 @@ outcome adapters are required for the revised release.
 Stat optimization, simulated upgrade rankings and a photo/transmog studio remain
 separate specialist tasks; a displayed stat difference is not a DPS prediction.
 
-### Bags and inventory: active planned scope
+### Carried bags implemented; bank and alt inventory planned
 
-- [ ] One optional bags window with native item actions, search and free-space counts.
-- [ ] Quality/type filters, favorites and configurable display categories.
-- [ ] Available item-level, binding, equipment-set, reagent and collection indicators.
-- [ ] User-triggered native sorting, with logical categories independent of physical slot movement.
-- [ ] Lock/split/cursor/confirmation behavior and existing vendor exclusion integration.
+- [x] One optional bags window with native item actions, literal search and observed free-space counts.
+- [x] Quality/type-category/bag filters, favorites and configurable display categories.
+- [x] Available item-level, quality, binding, equipment-set, reagent and exact transmog-source indicators.
+- [x] Reviewed manual native sorting; logical categories remain independent of physical slot movement.
+- [x] Fresh identity/lock/cursor guards, delayed split invalidation, native confirmation delegation and shared Vendor exclusions/favorite protection.
 - [ ] Character-bank and Warband views gated by actual API visibility/access.
 - [ ] Own dated character/location snapshots for offline searches and item counts.
 - [ ] Shared Warband counts recorded once, with explicit stale/unseen states.
 - [ ] Snapshot storage separate from profile exports, bounded retention and reviewed clearing.
-- [ ] Single-owner checks and native bag restoration on disable/error.
+- [x] Single-owner checks, opt-in native routing and conditional restoration on disable/error.
+- [ ] Complete live item/confirmation/input/taint acceptance on all three characters.
 
 Auction, guide, encounter-database, appearance-studio and route-planning systems
 remain outside the first release. Keep specialist addons available until each
@@ -328,7 +337,7 @@ after its stated behavior is implemented and the relevant game checks have passe
 | 0.6: Messenger | Conversation window, player/Battle.net transport, privacy/retention, drafts, notifications and settings implemented; 120 checks pass overall with mocked sends only. | Deliberate live send/receive, privacy/reload, links and restriction transitions pass; native handling remains intact. |
 | 0.7: Announcements (archived) | Original cast-observation implementation and 141-check baseline retained in Git history. | No longer a release requirement; no further RSA parity work planned. |
 | 0.8: Character and stats | Separate player panel, guarded stats/gear, comparisons, manual sets and scoped settings implemented; 141 checks pass overall with mocked actions. | Values match native data on the three characters; unavailable data stays explicit and native controls remain usable. |
-| 0.9: Bags | Bags window, search, display categories, indicators and deliberate native item actions. | No item loss or stale slot actions; native cursor, locks, confirmations, combat and disable behavior pass live checks. |
+| 0.9: Bags | Carried-bags window, scoped rules/indicators, guarded native actions/splits, reviewed sorting and reversible routing implemented; 163 checks pass overall with mocked operations. | No item loss or stale slot actions; native cursor, locks, confirmations, combat and disable behavior pass live checks. |
 | 0.10: Bank and alt inventory | Character/Warband views and bounded dated snapshots/search. | Access gates work; offline data is labeled, locations are not double-counted and snapshots stay outside profile exports. |
 | 0.11: Deferred gameplay tools | Resource bars, native cooldown layout, selected talent conveniences, Vault and tracker gaps. | Each capability has a scoped implementation and independent current-client/live acceptance. |
 | 0.12: Presentation | Notifications, optional tooltips/loot styling, polish, searchable settings and migration tooling. | A consistent visual system and repeatable imports work without overwriting original settings. |
