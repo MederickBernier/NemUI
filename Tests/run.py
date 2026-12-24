@@ -2527,6 +2527,20 @@ class BagsChecks(unittest.TestCase):
             assert(not b:Scan(Test.bagOptions).free and #Test.nativeClicks == 0)
         ''')
 
+    def test_cursor_item_locks_apply_to_empty_destinations_and_native_drop_stays_explicit(self):
+        self.enable()
+        self.run_lua('''
+            local m=Test.bagModule
+            assert(NemUI.Profiles:SetModuleOptions("bags",{lockedItems={["301"]=true}})); m:Open()
+            local function empty() for _,r in ipairs(m.rows) do if r.reference and r.reference.key == "0:4" then return r end end end
+            Test.cursorItem=true; Test.cursorID=301; empty():Click("LeftButton")
+            assert(#Test.nativeClicks == 0)
+            assert(NemUI.Profiles:SetModuleOptions("bags",{lockedItems={["301"]=false}})); Test:Advance(1)
+            empty():Click("LeftButton")
+            assert(#Test.nativeClicks == 1 and Test.nativeClicks[1][1] == 0 and Test.nativeClicks[1][2] == 4)
+            assert(not Test.cursorItem and #NemUI.errors == 0)
+        ''')
+
 
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0], *remaining], verbosity=2)

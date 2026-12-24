@@ -89,6 +89,13 @@ NemUI.Modules:Register("bags",{
         local current=B:Matches(reference)
         if not current then return nil,"That slot changed, is locked or has unavailable identity data." end
         if current.id and self:GetOptions().lockedItems[tostring(current.id)] then return nil,"This item ID is locked against NemUI item actions." end
+        local hasCursor=C:Call(CursorHasItem)[1]
+        if type(hasCursor) ~= "boolean" then return nil,"Current cursor state is unavailable." end
+        if hasCursor then
+            local cursor=C:Call(GetCursorInfo)
+            if cursor[1] ~= "item" or not T:ID(cursor[2]) then return nil,"The cursor item cannot be identified. Use native bags." end
+            if self:GetOptions().lockedItems[tostring(cursor[2])] then return nil,"The cursor item ID is locked against NemUI item actions." end
+        end
         return current
     end,
     Dispatch=function(self,row,button)

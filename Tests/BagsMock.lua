@@ -88,5 +88,6 @@ function OpenBag(id) Test.nativeBagID=id; OpenAllBags() end
 function CloseBag(id) Test.nativeBagID=id; CloseAllBags() end
 function ToggleBag(id) Test.nativeBagID=id; ToggleAllBags() end
 function IsAnyBagOpen() return Test.nativeBags end
+function GetCursorInfo() if Test.cursorItem then return "item",Test.cursorID or 301,"item:" .. (Test.cursorID or 301) .. ":::::::::" end end
 function ContainerFrame_AllowedToOpenBags() return not Test.bagsDisallowed end
 BankFrame=CreateFrame("Frame",nil,UIParent); BankFrame:Hide()
