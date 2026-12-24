@@ -6,31 +6,46 @@ NemUI brings the selected features of HorizonSuite, SunnArt, WorldQuestsList,
 BetterFishing, WhisperMessenger and RSA into one coordinated addon. It is named
 for **N**eiwa, **E**lunarÿa and **M**aranzya.
 
-## Current build: 0.1.0-dev
+## Current build: 0.2.0-dev
 
 - [x] Create the NemUI addon folder and Retail manifest.
 - [x] Add a Lua entry point and private addon namespace for future modules.
 - [x] Initialize the account-wide NemUIDB after NemUI's ADDON_LOADED event.
 - [x] Add /nemui, /nemui status, /nemui version and /nemui help.
 - [x] Record the intended feature scope and build order here.
-- [ ] Verify the starter loads in the actual game on all three characters.
+- [x] Add the module lifecycle and account/character/specialization profiles.
+- [x] Add the settings window, appearance controls and optional minimap launcher.
+- [x] Add profile copying, data-only export/import and scoped resets.
+- [x] Execute 21 Lua 5.1 behavioral checks, including reload persistence and combat transitions.
+- [ ] Verify the current build loads and renders correctly in the actual game on all three characters.
 
-Only the foundation exists. No feature modules, settings window, imported profiles,
-custom artwork, chat capture, spell announcements or fishing controls are active.
+The core, settings window, profile system and minimap launcher are implemented.
+The original addons' profiles have not been imported. Tracker, viewport, world
+quests, fishing, messenger and announcement replacements are not active yet.
 The manifest targets the local client's saved interface version, 120107.
+
+Phase 0.2's requested core systems are implemented and covered by automated checks.
+In-game acceptance and the early RSA/viewport feasibility work remain pending.
+See [README.md](README.md), [development notes](Docs/DEVELOPMENT.md) and
+[validation checklist](Docs/VALIDATION.md).
 
 ### Starter files
 
 | File | Purpose |
 |---|---|
 | NemUI.toc | Addon identity, client interface version, persistent database and Lua load order. |
-| NemUI.lua | Startup, database initialization and slash commands. |
+| NemUI.lua | Startup, combat deferral, profile application and slash commands. |
+| Core/ | Data utilities, bounded profile codec, profile storage and module lifecycle. |
+| Options/Window.lua | Settings window, native settings entry and profile controls. |
+| Modules/Launcher.lua | Optional minimap button demonstrating a working module lifecycle. |
+| Tests/ | Lua 5.1 behavioral checks with an explicit WoW API mock. |
 | ROADMAP.md | Feature inventory, implementation phases and acceptance criteria. |
 
 For the first in-game check, restart WoW if it was already open when the folder
 was created, check NemUI in the AddOns list, log in and type `/nemui`. The expected
-response identifies version 0.1.0-dev as loaded and says it is foundation only.
-There is no automatic startup message. Reload and run `/nemui status` again;
+response opens the settings window. `/nemui status` reports version 0.2.0-dev,
+active profile and module status. There is no automatic startup message.
+Reload and run `/nemui status` again;
 check for errors with the existing BugGrabber/BugSack tools.
 
 ## Design commitments
@@ -51,20 +66,24 @@ check for errors with the existing BugGrabber/BugSack tools.
 
 ## Planned capabilities
 
-All items below are planned, not implemented. Optional and compatibility-dependent
-features are called out explicitly.
+Checked items have an implementation; unchecked items are planned. Live game
+validation is tracked separately. Optional and compatibility-dependent features
+are called out explicitly.
 
 ### Core, settings and profiles
 
-- [ ] Central module registry with enable, disable and cleanup behavior.
-- [ ] Unified settings window, searchable as the number of options grows.
-- [ ] Account-wide, character-specific and per-specialization profiles.
-- [ ] Copy, export, import and reset profiles and individual module settings.
-- [ ] Versioned database migrations that preserve unknown and existing fields.
+- [x] Central module registry with dependency ordering, enable/disable, error isolation and cleanup.
+- [x] Unified settings window with Overview, Modules and Profiles pages.
+- [ ] Searchable settings as the number of options grows.
+- [x] Named base profiles with account, character and specialization scopes.
+- [x] Copy, export, import and reset profiles; reset individual modules by scope.
+- [x] Versioned v1-to-v2 database migration preserving unknown fields; reject newer/invalid data without replacing it.
+- [x] Shared accent colors and settings-window scaling.
 - [ ] Shared fonts, colors, textures, class tint, scaling and spacing.
 - [ ] Move, resize and lock UI elements; preview layouts without live actions.
 - [ ] Detect overlapping addons and explain which features need a single owner.
-- [ ] Optional diagnostics that exclude whisper contents and other message text.
+- [x] Bounded recent error list and standard Lua error-handler integration; no event payload logging.
+- [ ] User-facing diagnostics page and optional diagnostic controls.
 - [ ] Localization-ready labels and user-facing messages.
 
 ### Interface and objectives: HorizonSuite-style features
@@ -90,6 +109,7 @@ features are called out explicitly.
 
 - [ ] One configurable square or round minimap with position, scale and borders.
 - [ ] Coordinates, zone name, clock, instance difficulty and FPS/latency widgets.
+- [x] Optional NemUI minimap launcher, with profile-aware positioning and cleanup.
 - [ ] Addon-button collector covering the current MBB use case.
 - [ ] Calendar, tracking, mail and queue indicators.
 - [ ] Configurable wheel zoom and automatic zoom-out.
@@ -215,16 +235,20 @@ after its stated behavior is implemented and the relevant game checks have passe
 
 ## Planned structure as modules are added
 
-Only the three starter files exist today. Add directories when they contain real
-implementation; list runtime files explicitly in NemUI.toc in dependency order.
+Core, Options, Modules, Tests and Docs now contain implementation or documentation.
+Add further directories when needed; list runtime files explicitly in NemUI.toc
+in dependency order.
 
 ```text
 NemUI/
   NemUI.toc
   NemUI.lua
   ROADMAP.md
+  README.md
   Core/          # Modules, profiles, events, migrations and shared media
   Options/       # Unified settings and layout controls
+  Tests/         # Development checks; not loaded by WoW
+  Docs/          # Architecture and in-game acceptance checks
   Modules/       # Objectives, Minimap, Viewport, WorldQuests, Fishing,
                  # Messenger, Announcements, Notifications and Convenience
   Locales/       # User-facing labels
@@ -238,7 +262,8 @@ NemUI/
 - [ ] Never infer active use solely from an old saved profile or checked child
   component whose parent addon is disabled.
 - [ ] Validate a feature on one character before expanding to all three.
-- [ ] Test login, logout/reload, combat entry/exit and spec changes.
+- [x] Check login, simulated reload persistence, combat transitions and spec changes in the Lua harness.
+- [ ] Repeat those checks in the actual game on all three characters.
 - [ ] Test druid form changes, vehicles and relevant special UI states.
 - [ ] Test world maps, travel, dungeons, raids and chat-restricted contexts.
 - [ ] Test resolution/UI-scale changes and viewport restoration.
