@@ -1904,6 +1904,14 @@ class AnnouncementChecks(unittest.TestCase):
     run_lua = CoreChecks.run_lua
     login = CoreChecks.login
 
+    def enable(self, spell=6552, patch=None):
+        self.login()
+        self.lua.globals().announcementSpell = str(spell)
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleOptions("announcements",{spells={[announcementSpell]={enabled=true}}}))
+            assert(NemUI.Profiles:SetModuleEnabled("announcements",true)); Test.announcer=NemUI.Modules.registry.announcements
+        ''')
+
     def test_catalogue_class_spellbook_and_verified_effect_capabilities(self):
         self.login()
         self.run_lua('''
@@ -1940,6 +1948,137 @@ class AnnouncementChecks(unittest.TestCase):
             assert(not NemUI.Announcements:Metadata(355))
             Test.announcementNames[355]="Taunt"; C_SpellBook.IsSpellKnown=nil
             assert(not NemUI.Announcements:Metadata(355) and #NemUI.errors == 0)
+        ''')
+
+    def test_cast_success_defaults_to_local_and_does_not_claim_interrupt_effect(self):
+        self.enable()
+        self.run_lua('''
+            Test:Cast("UNIT_SPELLCAST_SUCCEEDED",6552,"cast-one")
+            assert(Test.announcer.stats.localOutput == 1 and #Test.announcementSends == 0)
+            assert(Test.messages[#Test.messages]:find("Cast succeeded: Pummel.",1,true))
+            assert(not Test.messages[#Test.messages]:find("Interrupted",1,true))
+            Test:Cast("UNIT_SPELLCAST_SUCCEEDED",6552,"cast-one")
+            assert(Test.announcer.stats.duplicates == 1 and Test.announcer.stats.localOutput == 1)
+            Test:Cast("UNIT_SPELLCAST_SUCCEEDED",6552,"other-unit",nil,"party1")
+            assert(Test.announcer.stats.localOutput == 1 and #NemUI.errors == 0)
+        ''')
+
+    def test_start_failure_and_success_are_distinct_and_target_is_correlated_to_sent_cast(self):
+        self.enable(20484)
+        self.run_lua('''
+            Test.class="DRUID"; Test.announcer:RefreshIndex()
+            assert(NemUI.Profiles:SetModuleOptions("announcements",{spells={["20484"]={template="{stage}: {spell} for {target}.",requireTarget=true}}}))
+            Test:Cast("UNIT_SPELLCAST_SENT",20484,"rez-one","Alice")
+            Test:Cast("UNIT_SPELLCAST_START",20484,"rez-one")
+            assert(Test.announcer.stats.localOutput == 1 and Test.messages[#Test.messages]:find("Cast started: Rebirth for Alice.",1,true))
+            Test:Cast("UNIT_SPELLCAST_FAILED",20484,"rez-one")
+            Test:Cast("UNIT_SPELLCAST_SUCCEEDED",20484,"rez-one")
+            assert(Test.announcer.stats.localOutput == 1)
+            Test:Advance(6)
+            Test:Cast("UNIT_SPELLCAST_START",20484,"unmatched")
+            assert(Test.announcer.stats.localOutput == 1 and Test.announcer.lastReason:find("target",1,true))
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_channel_start_is_not_treated_as_completed_cast_or_verified_effect(self):
+        self.enable(740)
+        self.run_lua('''
+            Test.class="DRUID"; Test.announcer:RefreshIndex()
+            Test:Cast("UNIT_SPELLCAST_SUCCEEDED",740,"channel-one")
+            assert(Test.announcer.stats.localOutput == 0)
+            Test:Cast("UNIT_SPELLCAST_CHANNEL_START",740,"channel-one")
+            assert(Test.announcer.stats.localOutput == 1 and Test.messages[#Test.messages]:find("Channel started",1,true))
+            assert(NemUI.Profiles:SetModuleOptions("announcements",{spells={["740"]={stage="effect"}}}))
+            Test:Advance(6); Test:Cast("UNIT_SPELLCAST_CHANNEL_START",740,"channel-two")
+            assert(Test.announcer.stats.localOutput == 1 and #NemUI.errors == 0)
+        ''')
+
+    def test_auto_channel_chooses_instance_then_home_raid_or_party_and_solo_local(self):
+        self.enable()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleOption("announcements","destination","AUTO"))
+            Test.homeParty=true; Test:Cast("UNIT_SPELLCAST_SUCCEEDED",6552,"party-one")
+            assert(Test.announcementSends[1].channel == "PARTY")
+            Test:Advance(6); Test.homeRaid=true; Test:Cast("UNIT_SPELLCAST_SUCCEEDED",6552,"raid-one")
+            assert(Test.announcementSends[2].channel == "RAID")
+            Test:Advance(6); Test.instanceGroup=true; Test:Cast("UNIT_SPELLCAST_SUCCEEDED",6552,"instance-one")
+            assert(Test.announcementSends[3].channel == "INSTANCE_CHAT")
+            Test:Advance(6); Test.homeParty=false; Test.homeRaid=false; Test.instanceGroup=false
+            Test:Cast("UNIT_SPELLCAST_SUCCEEDED",6552,"solo-one")
+            assert(#Test.announcementSends == 3 and Test.announcer.stats.localOutput == 1)
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_context_opt_outs_are_not_overridden_by_local_fallback(self):
+        self.enable()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleOptions("announcements",{solo=false}))
+            Test:Cast("UNIT_SPELLCAST_SUCCEEDED",6552,"solo-muted")
+            assert(Test.announcer.stats.localOutput == 0)
+            Test.homeParty=true; Test.instanceType="party"
+            assert(NemUI.Profiles:SetModuleOptions("announcements",{instances=false}))
+            Test:Cast("UNIT_SPELLCAST_SUCCEEDED",6552,"instance-muted")
+            assert(Test.announcer.stats.localOutput == 0)
+            Test.instanceType="arena"; Test:Cast("UNIT_SPELLCAST_SUCCEEDED",6552,"pvp-muted")
+            assert(Test.announcer.stats.localOutput == 0 and #Test.announcementSends == 0)
+        ''')
+
+    def test_restriction_transition_discards_targets_and_does_not_replay_old_messages(self):
+        self.enable()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleOptions("announcements",{spells={["6552"]={template="{spell}: {target}",requireTarget=true}}}))
+            Test:Cast("UNIT_SPELLCAST_SENT",6552,"old-cast","PRIVATE_TARGET")
+            Test:Fire("ADDON_RESTRICTION_STATE_CHANGED",Enum.AddOnRestrictionType.Chat,1)
+            Test:Cast("UNIT_SPELLCAST_SUCCEEDED",6552,"old-cast")
+            Test.chatLocked=true; Test:Advance(1)
+            Test.chatLocked=false; Test:Fire("ADDON_RESTRICTION_STATE_CHANGED",Enum.AddOnRestrictionType.Chat,0)
+            Test:Cast("UNIT_SPELLCAST_SUCCEEDED",6552,"old-cast")
+            assert(Test.announcer.stats.localOutput == 0 and not next(Test.announcer.targets))
+            Test:Cast("UNIT_SPELLCAST_SENT",6552,"new-cast","Alice")
+            Test:Cast("UNIT_SPELLCAST_SUCCEEDED",6552,"new-cast")
+            assert(Test.announcer.stats.localOutput == 1)
+            Test:Advance(10); assert(Test.announcer.stats.localOutput == 1 and #Test.announcementSends == 0)
+        ''')
+
+    def test_secret_values_and_target_expiration_never_use_the_current_target(self):
+        self.enable()
+        self.run_lua('''
+            local secret={}; issecretvalue=function(value) return value == secret end
+            assert(NemUI.Profiles:SetModuleOptions("announcements",{spells={["6552"]={template="{spell}: {target}",requireTarget=true}}}))
+            Test:Cast("UNIT_SPELLCAST_SENT",6552,"secret-target",secret)
+            Test:Cast("UNIT_SPELLCAST_SUCCEEDED",6552,"secret-target")
+            Test:Cast("UNIT_SPELLCAST_SUCCEEDED",secret,"secret-id")
+            Test:Fire("UNIT_SPELLCAST_SUCCEEDED",secret,"guid",6552)
+            Test:Cast("UNIT_SPELLCAST_SENT",6552,"expired-target","Alice"); Test:Advance(31)
+            Test:Cast("UNIT_SPELLCAST_SUCCEEDED",6552,"expired-target")
+            assert(Test.announcer.stats.localOutput == 0 and #NemUI.errors == 0)
+        ''')
+
+    def test_global_and_spell_intervals_drop_output_without_queues(self):
+        self.enable()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleOptions("announcements",{spells={["355"]={enabled=true}}}))
+            Test:Cast("UNIT_SPELLCAST_SUCCEEDED",6552,"rate-one")
+            Test:Cast("UNIT_SPELLCAST_SUCCEEDED",355,"global-limited")
+            Test:Advance(2); Test:Cast("UNIT_SPELLCAST_SUCCEEDED",6552,"spell-limited")
+            assert(Test.announcer.stats.localOutput == 1 and Test.announcer.stats.limited == 2)
+            Test:Advance(10); assert(Test.announcer.stats.localOutput == 1)
+            Test:Cast("UNIT_SPELLCAST_SUCCEEDED",6552,"fresh-later")
+            assert(Test.announcer.stats.localOutput == 2 and #NemUI.errors == 0)
+        ''')
+
+    def test_group_api_errors_are_redacted_and_fallback_is_local_only(self):
+        self.enable()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleOptions("announcements",{destination="PARTY",spells={["6552"]={template="PRIVATE_TEMPLATE {spell}"}}}))
+            Test.homeParty=true; Test.announcementSendError=true
+            Test:Cast("UNIT_SPELLCAST_SUCCEEDED",6552,"error-one")
+            assert(#Test.announcementSends == 0 and Test.announcer.stats.failed == 1 and Test.announcer.stats.localOutput == 1)
+            for _,message in ipairs(Test.errors) do assert(not message:find("PRIVATE_TEMPLATE",1,true)) end
+            assert(#NemUI.errors == 0)
+            assert(NemUI.Profiles:SetModuleOption("announcements","fallbackLocal",false))
+            Test:Advance(6); Test:Cast("UNIT_SPELLCAST_SUCCEEDED",6552,"error-two")
+            assert(Test.announcer.stats.localOutput == 1)
         ''')
 
 
