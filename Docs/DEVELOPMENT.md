@@ -11,7 +11,9 @@ slash commands require globals; modules use the namespace.
 3. Core/Codec.lua defines the bounded data-only profile format.
 4. Core/Profiles.lua manages schema migration, identity, inheritance and edits.
 5. Core/Modules.lua defines registration, dependency order and lifecycle helpers.
-6. Modules register before PLAYER_LOGIN; Options registers the settings entry.
+6. Core/Layout.lua supplies shared bounds, geometry snapshots, suspension,
+   compatibility checks and deferred restoration.
+7. Modules register before PLAYER_LOGIN; Options registers the settings entry.
 
 ADDON_LOADED initializes saved data. PLAYER_LOGIN, or a later
 PLAYER_ENTERING_WORLD if identity is unavailable, resolves the player context.
@@ -84,6 +86,8 @@ produce a blocked module; cycles prevent the module graph from starting.
   The frame is retained for reuse. Reinstall any OnUpdate script in OnEnable.
 - `module:AddCleanup(callback)` runs callbacks in reverse order during cleanup.
   Register per-activation cleanup during OnEnable.
+- Optional `CanEnable()` returns `false, message` for expected external ownership
+  conflicts. The module is blocked without generating a Lua error.
 
 Cleanup unregisters module events, cancels timers, runs cleanup callbacks and
 hides tracked frames, including after partial enable failures. OnDisable still
@@ -110,6 +114,7 @@ unavailable or invalid. They enforce readiness, combat and reentrancy checks:
 | `Profiles:SetGeneral(key, value)` | Set a supported appearance setting in the current layer. |
 | `Profiles:SetModuleEnabled(id, enabled)` | Set an implemented module's desired state. |
 | `Profiles:SetModuleOption(id, key, value)` | Validate and write a declared option. |
+| `Profiles:SetModuleOptions(id, patch)` | Atomically validate/merge related settings and sparse nested overrides. |
 | `Profiles:ResetScope(moduleID)` | Clear this module, or the whole current layer when nil. |
 | `Profiles:Export()` | Return an effective profile string, or nil and an error. |
 | `Profiles:Import(name, text)` | Validate, create a new named profile and select it. |
@@ -145,6 +150,47 @@ booleans. It rejects executable data, duplicate keys, cycles, malformed tokens
 and trailing data. Unknown module settings can survive import/export for future
 modules; known module options are validated before storage.
 
+## Layout service and native ownership
+
+`NemUI.Layout` supplies a script-free content anchor, frame geometry snapshots,
+normalized placement and a restoration queue. Active layout modules register
+through `Activate(id)`/`Deactivate(id)`. Event handlers refresh viewport before
+minimap before drawer, so each layer uses the current bounds.
+
+- `Capture(frame)` retains raw frame references and all five anchor arguments,
+  including nil parent references. Never deep-copy these frame snapshots.
+- `Restore(frame, snapshot)` restores geometry outside combat.
+- `DeferRestore(id, callback)` retains restoration until combat ends. The core
+  drains this queue before applying a deferred profile.
+- `SetInsets`/`GetBounds`/`Place` share viewport space without parenting protected
+  native frames to WorldFrame.
+- `ApplyLayout()` on a module responds to size/scale/world-entry events and
+  cinematic, Edit Mode and UI visibility transitions.
+
+WorldFrame offsets use its own parent/screen coordinates with effective-scale
+conversion. Do not anchor it to UIParent or an addon frame: protected nameplate
+descendants make that anchor family inappropriate. Its actual rendering must
+still be checked in the client.
+
+The minimap moves/scales the native cluster and retains native control parents.
+Own widget frames follow native map visibility and normalize text scale. Mask
+writes are observed through a passive secure hook; there is no assumed native
+mask getter. The global shape-provider function is restored only if still owned.
+Mouse-wheel handlers are similarly restored only when still owned. Known manager
+conflicts block activation rather than trigger aggressive hooks or CVar changes.
+
+The drawer accepts only visible, unprotected, non-forbidden standard LibDBIcon
+buttons. It does not replace their scripts or registration. It saves parent and
+geometry before collection, restores them on disable/suspension and skips
+restoration if the owner has since reparented the button elsewhere. New collection
+and reparenting wait during combat. Its runtime timers/events use the normal
+module cleanup system.
+
+The UIParent visibility and minimap mask-observation hooks are passive/guarded;
+they never enforce layout while modules are inactive. UIParent hooks remain
+registered for the session because HookScript does not have a native unhook API.
+There are no continuous position-enforcement or size-change hooks on native frames.
+
 ## Run development checks
 
 Install the development-only `lupa` package, then run from the addon repository:
@@ -164,7 +210,8 @@ The harness explicitly uses `lupa.lua51`. It loads actual runtime files from the
 manifest and exercises them with the API mock in Tests/WoWMock.lua. No test file
 is loaded by WoW. The checks cover lifecycle/error cleanup, dependency handling,
 inheritance/isolation, import validation, simulated reloads, settings actions,
-combat deferral, startup during combat and absent specializations.
+combat deferral, startup during combat, absent specializations, viewport geometry,
+minimap metadata/zoom/restoration and conservative button collection.
 
 The mock does not prove actual frame rendering, protected-action behavior,
 Blizzard template availability or compatibility with other addons. Those require
@@ -176,3 +223,5 @@ the [live checklist](VALIDATION.md).
 - [Current specialization API](https://warcraft.wiki.gg/wiki/API_C_SpecializationInfo.GetSpecializationInfo)
 - [Native settings categories](https://warcraft.wiki.gg/wiki/Creating_a_settings_menu)
 - [Edit box API](https://warcraft.wiki.gg/wiki/UIOBJECT_EditBox)
+- [WorldFrame behavior and anchor restrictions](https://warcraft.wiki.gg/wiki/UIOBJECT_WorldFrame)
+- [Native minimap structure](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_Minimap/Mainline/Minimap.xml)

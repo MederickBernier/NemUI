@@ -1,8 +1,8 @@
-# Phase 0.2 validation
+# Phase 0.3 validation (including core regressions)
 
 ## Automated results
 
-21 Lua 5.1 checks passed on 24 December 2026. All runtime files were loaded from
+41 Lua 5.1 checks passed on 24 December 2026. All runtime files were loaded from
 the manifest by the harness. Profile input fuzz checks use 200 deterministic
 malformed strings. Git whitespace checks passed.
 
@@ -11,6 +11,13 @@ profile inheritance/isolation/persistence, finite and bounded profile sharing,
 module dependency order, partial failure cleanup, error quarantine, stale timers,
 combat transitions and combat startup, settings actions, launcher toggling,
 transfer/reset dialogs, absent specialization and fitting a low-resolution UI.
+
+Layout coverage includes panel dimensions, sparse nested profile edits, invalid
+colors/sizes, missing-texture fallback, native WorldFrame anchor restoration and
+scale conversion, cinematic/Edit Mode/UI-hide suspension, resize events, native
+minimap shape/geometry/wheel restoration, unavailable coordinates, instance
+metadata, zoom resets, competing manager checks, square launcher dragging, drawer
+candidate filtering/restoration, late buttons in combat and native visibility.
 
 These are behavioral checks using a WoW API mock. No in-game validation has been
 performed by the development harness.
@@ -21,7 +28,7 @@ performed by the development harness.
   NemUI is available and enabled in the AddOns list.
 - [ ] Log in and run `/nemui status`. Verify readiness, the character/spec label,
   current profile and one active launcher module without new Lua errors.
-- [ ] Open `/nemui`, navigate all three pages, move the window and close with
+- [ ] Open `/nemui`, navigate all five pages, move the window and close with
   Escape. Check that text and controls fit at the actual display/UI scale.
 - [ ] Change accent and scale; verify the launcher and settings styling update.
 - [ ] Open NemUI through the native AddOns settings entry.
@@ -47,12 +54,51 @@ performed by the development harness.
   and any button-collector interaction. Do not disable other addons automatically.
 - [ ] Review BugGrabber/BugSack for errors after these actions.
 
-## Remaining phase 0.2 feasibility work
+## Live layout acceptance
 
-- [ ] Verify viewport resizing/restoration in this client before implementing the
-  SunnArt-style module.
+- [ ] Start with new modules off. Confirm their pages show editable defaults but
+  no layout takeover until enabled.
+- [ ] Enable panels: check the initial 12% bottom band, then each edge separately.
+  Check visibility, thickness, alpha and color without covering other UI controls.
+- [ ] Apply a valid local texture, a blank texture and an unavailable texture.
+  Confirm plain-fill fallback and independent per-edge settings.
+- [ ] Unlock resize handles, drag an existing edge, and verify the value saves
+  only on release. Restore zero-size edges through settings.
+- [ ] Enable Resize game view outside combat. Verify the actual 3D camera view,
+  aspect ratio and nameplates; do not infer successful rendering from panels alone.
+- [ ] Disable game-view resizing, then the module; confirm native world bounds
+  return and panel frames/handles disappear.
+- [ ] Test a cutscene/movie, Alt+Z, Blizzard Edit Mode and return to the normal UI.
+  Confirm world bounds and map layout suspend and resume without cumulative drift.
+- [ ] Repeat suitable transitions in combat. Geometry should remain unchanged
+  until combat ends, then the correct state should apply.
+- [ ] Enable minimap layout after other managers release ownership. Check native
+  calendar, tracking, mail, queue and other available buttons still work.
+- [ ] Test round and square shapes, size and square border. Check launcher
+  position during dragging and after release.
+- [ ] Unlock and drag the minimap; test percentage positioning and panel-aware
+  bounds at the real resolution/UI scale.
+- [ ] Toggle coordinates, clock/time source, FPS/latency and instance information.
+  Check unavailable position data in instances shows a placeholder, not an error.
+- [ ] Test wheel zoom, delay 0 and delayed auto-reset. Check deferred reset after
+  combat and original wheel behavior after disabling the module.
+- [ ] Enable the drawer. Check normal LibDBIcon buttons collect, original click
+  behavior remains, and protected/native/custom-named/hidden buttons are excluded.
+- [ ] Disable the drawer and verify original icon parents/positions/sizes/scales.
+  Confirm a button hidden later by its owner remains hidden.
+- [ ] Enter vehicle/special UI states that hide the native minimap. Owned widgets
+  and drawer controls should disappear with it rather than float independently.
+- [ ] Change UI scale/resolution and enter/leave loading screens. Check fitting,
+  readable widget scale and restoration after module toggles.
+- [ ] With a known competing manager loaded, confirm the module reports blocked
+  without changing that addon's settings or reporting a Lua failure.
+- [ ] Review Lua errors and actual in-game behavior on all three characters.
+
+## Remaining announcement feasibility work
+
 - [ ] Verify which RSA-style spell events, substitutions and chat channels are
   actually supported in relevant content before implementing announcements.
 
-The current build deliberately does not exercise either behavior. They require
-focused follow-up work and live validation, independent of the core checks above.
+WorldFrame resizing now has an opt-in implementation, but its actual rendering
+and all protected-frame interactions still require the live checks above. RSA
+behavior is not implemented in this build.

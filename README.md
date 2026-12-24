@@ -3,8 +3,8 @@
 Your interface. Your way.
 
 NemUI is a modular Retail WoW interface suite named for Neiwa, Elunarÿa and
-Maranzya. Version **0.2.0-dev** provides the core, profiles, settings and an
-optional minimap launcher. The larger feature modules are still on the roadmap.
+Maranzya. Version **0.3.0-dev** provides the core, profiles, settings, viewport
+panels, minimap layout and an optional addon-button drawer.
 
 ## Open settings
 
@@ -29,9 +29,74 @@ the slash command and native settings entry remain available.
 - **Modules:** enable/disable implemented modules and reset their current scope.
 - **Profiles:** switch named profiles, choose scope, create/copy, import/export
   and reset. Changes save immediately.
+- **Viewport:** configure four edge panels, textures/colors and optional game-view resizing.
+- **Minimap:** configure map layout, information widgets, zoom and button collection.
 
 The window is draggable by its header and closes with Escape. It scales down to
 fit the screen when necessary. Its position is session-only in this build.
+
+## Phase 0.3: layout modules
+
+The new modules start **disabled**. Restart WoW after adding the new files, open
+`/nemui`, and enable panels and minimap layout on their dedicated pages.
+
+### Viewport panels
+
+Select Top/Bottom/Left/Right and choose thickness, opacity, color and a texture
+path. Thickness is a percentage of screen height for top/bottom or screen width
+for left/right, with a 30% maximum per edge. Side panels fit between top/bottom
+panels. The initial configuration has a plain 12% bottom band.
+
+Enter a six-digit RGB color such as `101522`, then Apply color. Blank or missing
+texture assets use a plain fill. Paths refer to local game/addon files; no artwork
+packs are bundled or imported. Unlock resize handles to drag a panel's thickness;
+its label previews the percentage and releasing saves it. A zero-sized panel can
+be restored through settings even though it has no visible handle.
+
+**Resize game view to fit panels** is separate and off by default. It changes
+WorldFrame anchors outside combat. Check the actual camera view and nameplates
+before accepting this option; disabling it restores captured anchors.
+
+### Minimap
+
+Choose round/square, map size and position. Use percentage controls or the unlocked
+drag bar. Position spans the available area; **Keep clear of viewport panels**
+uses the panel insets as its bounds. Round uses the native mask/border; square
+uses a plain square mask and configurable accent border. Size uses logical UI
+pixels, while widget text retains its normal UI scale.
+
+The native cluster is moved/scaled, preserving calendar, tracking, mail, queue
+and other game controls. Owned decorations follow the native map's visibility.
+Coordinates display `Coords --` when unavailable. Local/server clock, FPS/world
+latency and available instance/keystone information can be shown independently.
+Mouse-wheel zoom is configurable; reset delay 0 disables automatic zoom-out.
+A pending reset waits for combat to end.
+
+**Collect addon buttons** enables the optional drawer, which requires NemUI's
+minimap layout. Click `Addons (n)` below the map to expand/collapse it. It collects
+only visible, unprotected buttons with the standard `LibDBIcon10_` names. Native,
+custom-named, hidden and protected buttons are left alone. Original scripts remain
+intact. Disabling restores parents, anchors, sizes and scales; buttons hidden later
+by their owner stay hidden.
+
+### Ownership and restoration
+
+Known loaded UI managers block takeover. Disable SunnArt for viewport takeover,
+and HorizonSuite, SexyMap, Chinchilla, ElvUI or GW2 UI for minimap takeover, then
+reload. This initial check uses loaded managers, without inspecting every suite's
+individual module preferences. Active Leatrix minimap settings also block takeover.
+NemUI never changes another addon's settings or enabled state.
+
+Layout customization pauses while the UI is hidden, in cinematics and in Blizzard
+Edit Mode. Geometry changes and error restoration wait during combat. Resolution,
+UI-scale and world-entry events refresh the layout. After Edit Mode, the current
+native minimap layout becomes the new restoration baseline.
+
+Minimap cleanup restores cluster geometry, wheel behavior, zoom, decoration alpha
+and the shape-provider function. The native map has no documented mask getter;
+NemUI observes later external mask writes and restores that asset, or the standard
+mask for an otherwise uncustomized map. An untracked custom shape blocks takeover.
+Live rendering and compatibility remain to be checked.
 
 ## Profiles and scopes
 
@@ -70,14 +135,14 @@ variable and is written by WoW through its normal save process.
 
 ## Status and validation
 
-Implemented: module lifecycle, dependency handling, cleanup, profile inheritance,
-migration from the starter schema, safe profile sharing, settings and launcher.
+Implemented: core/profile foundation, settings, launcher, viewport panels, optional
+world-view resizing, minimap layout/widgets/zoom and the button drawer.
 
-Not yet implemented: tracker/minimap replacement, viewport panels, world-quest
-browser, fishing controls, messenger, spell announcements and larger convenience
+Not yet implemented: objective tracker, world-quest browser, fishing controls,
+messenger, spell announcements and larger convenience
 modules. Existing addon settings and enabled states have not been changed.
 
-**21 Lua 5.1 checks pass.** They cover data and mocked API behavior, not actual
+**41 Lua 5.1 checks pass.** They cover data and mocked API behavior, not actual
 rendering, protected actions, taint or live client restrictions. Follow the
 [in-game checklist](Docs/VALIDATION.md) before treating the build as validated.
 

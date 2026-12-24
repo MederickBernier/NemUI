@@ -6,7 +6,7 @@ NemUI brings the selected features of HorizonSuite, SunnArt, WorldQuestsList,
 BetterFishing, WhisperMessenger and RSA into one coordinated addon. It is named
 for **N**eiwa, **E**lunarÿa and **M**aranzya.
 
-## Current build: 0.2.0-dev
+## Current build: 0.3.0-dev
 
 - [x] Create the NemUI addon folder and Retail manifest.
 - [x] Add a Lua entry point and private addon namespace for future modules.
@@ -16,16 +16,20 @@ for **N**eiwa, **E**lunarÿa and **M**aranzya.
 - [x] Add the module lifecycle and account/character/specialization profiles.
 - [x] Add the settings window, appearance controls and optional minimap launcher.
 - [x] Add profile copying, data-only export/import and scoped resets.
-- [x] Execute 21 Lua 5.1 behavioral checks, including reload persistence and combat transitions.
+- [x] Add four viewport panels with independent styles and optional game-view resizing.
+- [x] Add native minimap layout, widgets, zoom and an optional LibDBIcon drawer.
+- [x] Add dedicated Viewport and Minimap settings pages.
+- [x] Execute 41 Lua 5.1 behavioral checks, including restoration and suspension.
 - [ ] Verify the current build loads and renders correctly in the actual game on all three characters.
 
-The core, settings window, profile system and minimap launcher are implemented.
-The original addons' profiles have not been imported. Tracker, viewport, world
-quests, fishing, messenger and announcement replacements are not active yet.
+The core, profiles, settings, viewport panels and minimap modules are implemented.
+New layout modules start disabled. Original addon profiles have not been imported.
+Tracker, world quests, fishing, messenger and announcements are not active yet.
 The manifest targets the local client's saved interface version, 120107.
 
-Phase 0.2's requested core systems are implemented and covered by automated checks.
-In-game acceptance and the early RSA/viewport feasibility work remain pending.
+Phases 0.2 and 0.3 have implementation and automated coverage. In-game layout
+acceptance, including actual WorldFrame resizing, remains pending. RSA feasibility
+work remains separate follow-up work.
 See [README.md](README.md), [development notes](Docs/DEVELOPMENT.md) and
 [validation checklist](Docs/VALIDATION.md).
 
@@ -38,12 +42,17 @@ See [README.md](README.md), [development notes](Docs/DEVELOPMENT.md) and
 | Core/ | Data utilities, bounded profile codec, profile storage and module lifecycle. |
 | Options/Window.lua | Settings window, native settings entry and profile controls. |
 | Modules/Launcher.lua | Optional minimap button demonstrating a working module lifecycle. |
+| Core/Layout.lua | Shared content bounds, suspension, snapshots and deferred restoration. |
+| Modules/Viewport.lua | Four edge panels and optional game-view resizing. |
+| Modules/Minimap.lua | Native minimap layout, widgets and zoom. |
+| Modules/ButtonDrawer.lua | Conservative, reversible LibDBIcon collection. |
+| Options/Layout.lua | Dedicated panel and minimap controls. |
 | Tests/ | Lua 5.1 behavioral checks with an explicit WoW API mock. |
 | ROADMAP.md | Feature inventory, implementation phases and acceptance criteria. |
 
 For the first in-game check, restart WoW if it was already open when the folder
 was created, check NemUI in the AddOns list, log in and type `/nemui`. The expected
-response opens the settings window. `/nemui status` reports version 0.2.0-dev,
+response opens the settings window. `/nemui status` reports version 0.3.0-dev,
 active profile and module status. There is no automatic startup message.
 Reload and run `/nemui status` again;
 check for errors with the existing BugGrabber/BugSack tools.
@@ -73,7 +82,7 @@ are called out explicitly.
 ### Core, settings and profiles
 
 - [x] Central module registry with dependency ordering, enable/disable, error isolation and cleanup.
-- [x] Unified settings window with Overview, Modules and Profiles pages.
+- [x] Settings window with Overview, Modules, Profiles, Viewport and Minimap pages.
 - [ ] Searchable settings as the number of options grows.
 - [x] Named base profiles with account, character and specialization scopes.
 - [x] Copy, export, import and reset profiles; reset individual modules by scope.
@@ -107,28 +116,33 @@ are called out explicitly.
 
 ### Minimap and quick information
 
-- [ ] One configurable square or round minimap with position, scale and borders.
-- [ ] Coordinates, zone name, clock, instance difficulty and FPS/latency widgets.
+- [x] Configurable square/round native minimap, position and size; accent borders for square mode.
+- [x] Coordinates, native zone-name visibility, local/server clock, instance/keystone metadata and FPS/latency widgets.
 - [x] Optional NemUI minimap launcher, with profile-aware positioning and cleanup.
-- [ ] Addon-button collector covering the current MBB use case.
-- [ ] Calendar, tracking, mail and queue indicators.
-- [ ] Configurable wheel zoom and automatic zoom-out.
+- [x] Reversible collector for visible, unprotected LibDBIcon buttons.
+- [ ] Extend collection to specifically supported non-LibDBIcon buttons if needed.
+- [x] Preserve native calendar, tracking, mail, queue and other minimap controls.
+- [x] Configurable wheel zoom and automatic zoom-out.
 - [ ] Great Vault launcher.
-- [ ] Integrate anchoring with viewport panels and the objective tracker.
+- [x] Position the minimap within available viewport content bounds.
+- [ ] Connect the future objective tracker to shared bounds.
 
 ### Artwork and viewport: SunnArt-style features
 
-- [ ] Independent top, bottom, left and right panels.
-- [ ] Per-panel size, opacity, texture, color and visibility settings.
-- [ ] Optional real resizing of the rendered world viewport.
+- [x] Independent top, bottom, left and right panels.
+- [x] Per-panel size, opacity, local texture path, color and visibility settings.
+- [x] Optional WorldFrame resizing implementation; live acceptance pending.
 - [ ] Anchor chat, minimap and objectives consistently around reserved areas.
-- [ ] Layout changes that respect combat, cutscenes, vehicles, full-screen panels,
-  UI scale and resolution changes; restore the original viewport when disabled.
-- [ ] Artwork presets and user-selected texture paths after assets are selected.
+- [x] Combat deferral, cutscene/Edit Mode/UI-hide suspension, and scale/resolution refresh.
+- [x] Restore captured viewport/minimap state on disable or deferred error cleanup.
+- [ ] Validate vehicles, full-screen panels and all live restoration cases in the client.
+- [x] User-selected local texture paths with plain-fill fallback.
+- [ ] Curated artwork presets after assets are selected.
 
 The saved SunnArt profile refers to a missing SunnArtPackDjidiouf theme. Existing
 settings can inform dimensions, but the missing artwork cannot be imported from
-that setting alone. Begin with plain color panels until artwork is chosen.
+that setting alone. Plain colors and local texture paths are available; artwork
+preset packs remain future work.
 
 ### World-quest browser: WorldQuestsList-style features
 
@@ -223,7 +237,7 @@ after its stated behavior is implemented and the relevant game checks have passe
 |---|---|---|
 | 0.1: Starter | Current manifest, bootstrap and slash commands. | Addon appears in the list and loads without errors on all three characters. |
 | 0.2: Foundation and feasibility | Module lifecycle, settings, profiles, shared layout; early announcement and viewport proofs of concept. | Profile separation and cleanup work; compatibility limits are recorded before dependent work expands. |
-| 0.3: Layout | Viewport panels, minimap and information widgets. | Move/resize/disable/restore works across combat, UI scaling and loading screens. |
+| 0.3: Layout | Viewport panels, minimap/widgets/zoom, drawer and dedicated settings implemented; 41 checks pass. | Live move/resize/disable/restore acceptance across combat, UI scaling and loading screens remains pending. |
 | 0.4: Objectives and world quests | One tracker, world-quest browser and map integration. | Selecting and tracking quests remains consistent as zones, quest state and reward data change. |
 | 0.5: Fishing and conveniences | Fishing controls, vendor/quest tools, talking-head controls and quick tools. | Supported actions work, exclusions are honored and temporary changes restore correctly. |
 | 0.6: Messenger | Conversations, player/Battle.net handling, history and notifications. | Deliberate message checks pass, privacy controls work and restricted-chat fallback avoids message loss/duplication. |
