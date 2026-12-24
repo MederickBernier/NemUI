@@ -64,6 +64,7 @@ NemUI.Modules:Register("bags",{
         if (event == "BAG_UPDATE" or event == "ITEM_LOCK_CHANGED") and bag ~= nil and not B:BagID(bag) then return end
         if event == "PLAYER_ENTERING_WORLD" then self.requests={}; self.requestOrder={} end
         self:Invalidate()
+        if self.window then self:Visible() end
         if not self.window or not self.window:IsVisible() or self.refreshTimer then return end
         self.refreshTimer=self:After(0.15,function(module) module.refreshTimer=nil; module:Guard(module.RefreshData,module) end)
     end,
@@ -139,12 +140,13 @@ NemUI.Modules:Register("bags",{
     end,
     PrepareSort=function(self)
         local signature,err=self:SortSignature(); if not signature then return false,err end
-        self.sortReview={signature=signature,profile=NemUI.Profiles:GetSummary()}
+        self.sortReview={signature=signature,profile=NemUI.Profiles:GetSummary(),spec=C:Context().specID}
         self.sortPopup:Show(); return true
     end,
     ConfirmSort=function(self)
         local review=self.sortReview; self.sortReview=nil; self.sortPopup:Hide()
         if not review or review.profile ~= NemUI.Profiles:GetSummary() then return false,"Review native sorting again after the profile change." end
+        if review.spec ~= C:Context().specID then return false,"The specialization changed. Review native sorting again after profiles update." end
         local signature,err=self:SortSignature()
         if not signature or signature ~= review.signature then return false,err or "Bag contents changed. Review sorting again." end
         if C:Call(ContainerFrame_AllowedToOpenBags)[1] ~= true then return false,"Native bag access is unavailable." end
@@ -186,12 +188,16 @@ NemUI.Modules:Register("bags",{
             self:ApplyLayout(); self:RequestRefresh()
         end)
     end,
-    OnDisable=function(self)
+    OnDisable=function(self,reason)
         local wasVisible=self.window and self.window:IsVisible()
         self.desiredVisible=false; self.refreshTimer=nil; self:Invalidate(); self.requests={}; self.requestOrder={}
         if self.ReleaseRouting then self:ReleaseRouting() end
         if self.window then self.window:StopMovingOrSizing() end
         L:Deactivate("bags")
-        if wasVisible then L:DeferRestore("bags-native",function() if not NemUI.Modules.registry.bags.enabled then C:Call(OpenAllBags) end end) end
+        local resolved=C:Call(NemUI.Profiles.Resolve,NemUI.Profiles)[1]
+        local requested=type(resolved) == "table" and resolved.modules and resolved.modules.bags and resolved.modules.bags.enabled
+        if wasVisible and (reason == "error" or reason == "ownership-change" or requested == false) then
+            L:DeferRestore("bags-native",function() if not NemUI.Modules.registry.bags.enabled then C:Call(OpenAllBags) end end)
+        end
     end,
 })

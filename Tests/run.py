@@ -58,7 +58,7 @@ class CoreChecks(unittest.TestCase):
             assert(NemUI.ready and not NemUI.Announcements and not NemUI.Modules.registry.announcements)
             NemUI.Options:Open()
             assert(not NemUI.Options.pages.announcements and not NemUI.Options.navigation.announcements)
-            local count=0; for _ in pairs(NemUI.Options.pages) do count=count+1 end; assert(count == 9)
+            local count=0; for _ in pairs(NemUI.Options.pages) do count=count+1 end; assert(count == 10)
             local exported=assert(NemUI.Profiles:Export())
             assert(NemUI.Profiles:Import("Previous settings",exported))
             local old=NemUIDB.profiles["Previous settings"].modules.announcements
@@ -2349,6 +2349,108 @@ class BagsChecks(unittest.TestCase):
             for id=10000,10100 do m:LoadItem(id) end
             count=0; for _ in pairs(m.requests) do count=count+1 end; assert(count == 64)
             m:Close(); Test:Fire("BAG_UPDATE",0); assert(not m.refreshTimer)
+            assert(#Test.nativeClicks == 0 and #NemUI.errors == 0)
+        ''')
+
+    def test_optional_native_routing_toggles_opens_closes_and_restores_functions(self):
+        self.enable()
+        self.run_lua('''
+            local m=Test.bagModule; local original=ToggleBackpack
+            assert(not m:GetOptions().nativeRouting); ToggleBackpack(); assert(Test.nativeBags and not m.window:IsShown())
+            CloseAllBags(); assert(NemUI.Profiles:SetModuleOption("bags","nativeRouting",true))
+            ToggleBackpack(); assert(m.window:IsVisible() and not Test.nativeBags)
+            CloseBackpack(); assert(not m.window:IsShown())
+            local owner={}; local other={}
+            OpenAllBags(owner); CloseAllBags(other); assert(m.window:IsVisible())
+            CloseAllBags(owner); assert(not m.window:IsShown())
+            ToggleBag(1); assert(m.window:IsVisible())
+            assert(m:NativeBags()); assert(Test.nativeBags and not m.window:IsShown())
+            assert(NemUI.Profiles:SetModuleOption("bags","nativeRouting",false))
+            assert(ToggleBackpack == original and not next(m.routeLeases) and #Test.nativeClicks == 0 and #NemUI.errors == 0)
+        ''')
+
+    def test_native_routing_falls_back_for_banks_combat_and_noncarried_bags(self):
+        self.enable()
+        self.run_lua('''
+            local m=Test.bagModule; assert(NemUI.Profiles:SetModuleOption("bags","nativeRouting",true))
+            BankFrame:Show(); OpenAllBags(); assert(Test.nativeBags and not m.window:IsShown()); BankFrame:Hide()
+            CloseAllBags(); Test.combat=true; Test:Fire("PLAYER_REGEN_DISABLED")
+            ToggleBackpack(); assert(Test.nativeBags and not m.window:IsVisible())
+            Test.combat=false; Test:Fire("PLAYER_REGEN_ENABLED")
+            OpenBag(-1); assert(Test.nativeBagID == -1 and Test.nativeBags)
+            assert(#Test.nativeClicks == 0 and Test.sorts == 0 and #NemUI.errors == 0)
+        ''')
+
+    def test_later_routing_owner_is_preserved_and_old_wrappers_go_inert(self):
+        self.enable()
+        self.run_lua('''
+            local m=Test.bagModule; assert(NemUI.Profiles:SetModuleOption("bags","nativeRouting",true))
+            local old=OpenAllBags; local later=function() Test.laterOwner=true end
+            ToggleBackpack=later
+            old(); assert(m.routingYielded and not m.window:IsShown() and ToggleBackpack == later)
+            assert(not next(m.routeLeases)); ToggleBackpack(); assert(Test.laterOwner)
+            assert(NemUI.Profiles:SetModuleEnabled("bags",false)); assert(ToggleBackpack == later)
+            old(); assert(not m.window:IsShown() and #NemUI.errors == 0)
+        ''')
+
+    def test_routing_failure_cleanup_defers_restoration_in_combat_without_blocking_native_calls(self):
+        self.enable()
+        self.run_lua('''
+            local m=Test.bagModule; local original=ToggleBackpack
+            assert(NemUI.Profiles:SetModuleOption("bags","nativeRouting",true))
+            Test.combat=true; Test:Fire("PLAYER_REGEN_DISABLED")
+            m:Guard(function() error("PRIVATE_BAGS_HANDLER") end)
+            assert(not m.enabled and NemUI.Layout.restores["bags-routing"])
+            ToggleBackpack(); assert(Test.nativeBags)
+            for _,message in ipairs(Test.errors) do assert(not message:find("PRIVATE_BAGS_HANDLER",1,true)) end
+            Test.combat=false; Test:Fire("PLAYER_REGEN_ENABLED")
+            assert(ToggleBackpack == original and not NemUI.Layout.restores["bags-routing"])
+        ''')
+
+    def test_bag_settings_commands_scopes_and_exports_save_rules_not_inventory(self):
+        self.login()
+        self.run_lua('''
+            SlashCmdList.NEMUI("bags"); local o=NemUI.Options; assert(o.currentPage == "bags" and not NemUI.Modules.registry.bags.enabled)
+            o.bagsEnabled:Click(); SlashCmdList.NEMUI("bags"); local m=NemUI.Modules.registry.bags
+            assert(m.window:IsVisible()); assert(o:MoveBagCategory(2,-1))
+            local p=NemUI.Profiles; assert(p:SetScope("character")); assert(p:SetModuleOptions("bags",{favorites={["301"]=true},iconSize=48}))
+            assert(p:SetScope("specialization")); assert(p:SetModuleOption("bags","showCollection",false))
+            local before=assert(p:Export()); m:Open(); Test.bagMeta[201].name="PRIVATE_BAG_CONTENTS"; m:RefreshData()
+            assert(p:Export() == before); assert(p:Import("Bag fixture",before))
+            assert(NemUI.profile.modules.bags.options.favorites["301"] and NemUI.profile.modules.bags.options.iconSize == 48)
+            assert(NemUI.profile.modules.bags.options.categoryOrder[1] == "gear" and not NemUI.profile.modules.bags.options.showCollection)
+            SlashCmdList.NEMUI("bags settings"); assert(o.currentPage == "bags")
+            Test.combat=true; Test:Fire("PLAYER_REGEN_DISABLED")
+            assert(not o.bagsEnabled:IsEnabled() and not o.bagsRouting:IsEnabled() and not o.bagCategoryRows[2].up:IsEnabled())
+            assert(#Test.nativeClicks == 0 and #NemUI.errors == 0)
+        ''')
+
+    def test_invalid_bag_rules_are_atomic_and_native_failures_never_retry(self):
+        self.enable()
+        self.run_lua('''
+            local p=NemUI.Profiles; local before=assert(p:Export())
+            for _,patch in ipairs({{width=10},{iconSize=40.5},{nativeRouting="yes"},{favorites={["bad"]=true}},
+                {categoryOverrides={["301"]="empty"}},{categoryOrder={"gear","gear"}}}) do
+                assert(not p:SetModuleOptions("bags",patch)); assert(p:Export() == before)
+            end
+            local m=Test.bagModule; m:Open(); Test.nativeClickError=true
+            local row; for _,r in ipairs(m.rows) do if r.reference.key == "0:3" then row=r end end
+            row:Click("RightButton"); Test:Advance(10)
+            assert(#Test.nativeClicks == 1 and not Test.manualUses)
+            for _,message in ipairs(Test.errors) do assert(not message:find("PRIVATE_NATIVE_BAG_ERROR",1,true)) end
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_profile_reapply_does_not_open_native_bags_and_ui_rules_clear_current_data(self):
+        self.enable()
+        self.run_lua('''
+            local m=Test.bagModule; m:Open(); assert(not Test.nativeBags)
+            NemUI:ApplyProfile("setting-change"); assert(m.enabled and not m.window:IsShown() and not Test.nativeBags)
+            m:Open(); Test.bagsDisallowed=true; Test:Fire("ADDON_RESTRICTION_STATE_CHANGED",2,1)
+            assert(not m.window:IsShown() and not m.snapshot)
+            Test.bagsDisallowed=false; Test:Fire("ADDON_RESTRICTION_STATE_CHANGED",2,0); Test:Advance(1)
+            assert(m.window:IsVisible())
+            assert(m:PrepareSort()); Test.specID=72; assert(not m:ConfirmSort() and Test.sorts == 0)
             assert(#Test.nativeClicks == 0 and #NemUI.errors == 0)
         ''')
 

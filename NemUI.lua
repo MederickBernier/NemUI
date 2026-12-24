@@ -144,6 +144,16 @@ SlashCmdList["NEMUI"] = function(message)
             end)
             if ok == false then NemUI:Print(err) end
         end
+    elseif command == "bags" then
+        if not NemUI.ready then NemUI:Print("NemUI is not ready yet."); return end
+        local module=NemUI.Modules.registry.bags
+        local sub=(message or ""):match("^%s*%S+%s+(%S+)")
+        if sub == "native" then
+            local ok,err=module:Guard(module.NativeBags,module); if ok == false then NemUI:Print(err) end
+        elseif not module.enabled or sub == "settings" then
+            NemUI.Options:OpenBags()
+            if not module.enabled then NemUI:Print("Enable Bags here after releasing the existing bag UI owner.") end
+        else local ok,err=module:Guard(module.Toggle,module); if ok == false then NemUI:Print(err) end end
     elseif command == "tools" then
         if NemUI.ready then NemUI.Options:OpenTools() else NemUI:Print("NemUI is not ready yet.") end
     elseif command == "fish" then
@@ -174,7 +184,7 @@ SlashCmdList["NEMUI"] = function(message)
     elseif command == "version" then
         NemUI:Print("v" .. NemUI.version)
     elseif command == "help" then
-        NemUI:Print("/nemui opens settings. Also: character, stats, gear, messages, messenger, fish, tools, quests, tracker, status, version, help.")
+        NemUI:Print("/nemui opens settings. Also: bags, character, stats, gear, messages, messenger, fish, tools, quests, tracker, status, version, help.")
     else
         NemUI:Print("Unknown command. Type /nemui help for available commands.")
     end

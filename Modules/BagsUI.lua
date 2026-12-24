@@ -30,12 +30,15 @@ end
 function m:Open(owner)
     if not self.enabled then return false,"Enable Bags in NemUI settings first." end
     local conflict=self:Conflict(); if conflict then return false,conflict end
+    if self.routingYielded then return false,"Native routing yielded to a later writer. Resolve bag ownership and toggle routing off/on or reload." end
     if NemUI:IsInCombat() or NemUI.pendingApply or L:IsSuspended() or C:Call(ContainerFrame_AllowedToOpenBags)[1] ~= true then return false,"Use native bags until this context permits NemUI bags." end
     if not self.desiredVisible then self.routeOwner=owner end
     local close=self.NativeFunction and self:NativeFunction("CloseAllBags") or CloseAllBags
     self.opening=true; local result=C:Call(close); self.opening=false
     if not result.ok or C:Call(IsAnyBagOpen)[1] ~= false then return false,"Native bags could not release their visible window. Use native bags." end
-    self.desiredVisible=true; self:ApplyLayout(); self:RefreshData(); return true
+    self.desiredVisible=true; self:ApplyLayout()
+    if not self.window:IsVisible() then self.desiredVisible=false; return false,"The available area cannot show NemUI bags. Use native bags." end
+    self:RefreshData(); return true
 end
 function m:Toggle() if self.desiredVisible then self:Close(); return true end; return self:Open() end
 function m:ChangeView()
@@ -58,18 +61,23 @@ function m:ApplyLayout()
 end
 function m:ReleaseRows()
     self:CloseSplit()
+    if self.tooltipOwner and GameTooltip and GameTooltip:IsOwned(self.tooltipOwner) then GameTooltip:Hide() end
+    self.tooltipOwner=nil
     for _,row in ipairs(self.rows) do row.reference=nil; row.hasStackSplit=nil; row:Hide() end
     for _,heading in ipairs(self.headings) do heading:Hide() end
 end
 function m:Tooltip(row)
-    if not self.enabled or not self.window:IsVisible() or not row.reference or not B:Matches(row.reference,true) then return end
+    if not self.enabled or not self.window:IsVisible() or not row.reference or not B:Matches(row.reference,true) then
+        if GameTooltip and GameTooltip:IsOwned(row) then GameTooltip:Hide() end
+        return
+    end
     if row.reference.state == "empty" then return end
     if GameTooltip and GameTooltip.SetBagItem then
         self.tooltipOwner=row; GameTooltip:SetOwner(row,"ANCHOR_RIGHT"); GameTooltip:SetBagItem(row.reference.bag,row.reference.slot); GameTooltip:Show()
     end
 end
 function m:CreateRow(index)
-    local row=CreateFrame("ItemButton",nil,self.content,"ContainerFrameItemButtonTemplate")
+    local row=CreateFrame("ItemButton",nil,self.bagParents[0],"ContainerFrameItemButtonTemplate")
     row.nemuiBagRow=true; row.containerFrame=self.window
     row:RegisterForClicks("LeftButtonUp","RightButtonUp","MiddleButtonUp"); row:RegisterForDrag("LeftButton")
     row.badge=text(row,"",1,-1,40); row.badge:SetWordWrap(false)
@@ -85,6 +93,7 @@ function m:CreateRow(index)
     row:SetScript("OnDragStart",function() if self.enabled then self:Guard(function() local ok,err=self:Dispatch(row,"LeftButton"); if not ok then self:Feedback(err) end end) end end)
     row:SetScript("OnReceiveDrag",row:GetScript("OnDragStart"))
     row:SetScript("OnEnter",function() self:Guard(self.Tooltip,self,row) end)
+    row.UpdateTooltip=function(owner) self:Guard(self.Tooltip,self,owner) end
     row:SetScript("OnLeave",function() if GameTooltip and GameTooltip:IsOwned(row) then GameTooltip:Hide() end end)
     self.rows[index]=row; return row
 end

@@ -52,6 +52,7 @@ function B:ReadSlot(bag,slot,size)
     if item.quality and (item.quality < 0 or item.quality > 8 or item.quality % 1 ~= 0) then item.quality=nil end
     local location=self:Location(bag,slot)
     item.guid=location and C:Text(C:Call(C_Item and C_Item.GetItemGUID,location)[1],128) or nil
+    if item.guid == "" then item.guid=nil end
     if not item.id or not item.link or not item.count or item.count < 1 or item.count % 1 ~= 0 then return item end
     local _,_,linkID=C:ItemLink(item.link)
     if linkID ~= item.id then item.link=nil; return item end
