@@ -2,11 +2,32 @@
 
 Your interface. Your way.
 
-NemUI brings the selected features of HorizonSuite, SunnArt, WorldQuestsList,
-BetterFishing, WhisperMessenger and RSA into one coordinated addon. It is named
+NemUI brings selected interface, quest, fishing, messaging, character and inventory
+features into one coordinated addon. Spell announcements are outside the active
+release plan. It is named
 for **N**eiwa, **E**lunarÿa and **M**aranzya.
 
-## Current build: 0.7.0-dev
+## Current build: 0.7.1-dev
+
+### Revised priorities
+
+RSA replacement is no longer a release goal. Its module, settings and commands
+have been removed from this build. The phase 0.7 work remains recorded in Git;
+its implementation history below does not make it an active milestone.
+Character stats and gear, bags, bank/alt inventory, and previously deferred tools
+now take priority. These additions are planned, not implemented. See the
+[settings review and revised scope](Docs/CHARACTER-INVENTORY-PLAN.md) for evidence,
+boundaries and acceptance checks.
+
+1. Character sheet, useful stats and equipment condition.
+2. Searchable bags, categories, item details and deliberate item actions.
+3. Bank/Warband views and explicitly dated alt-inventory snapshots.
+4. Resource bars, native cooldown-manager presentation, talent conveniences,
+   Great Vault access and the remaining tracker/presentation gaps.
+
+The installed client and live acceptance still determine which capabilities can
+ship. Reopening a deferred area does not commit to replacing every feature of
+its specialist addons.
 
 - [x] Create the NemUI addon folder and Retail manifest.
 - [x] Add a Lua entry point and private addon namespace for future modules.
@@ -30,23 +51,21 @@ for **N**eiwa, **E**lunarÿa and **M**aranzya.
 - [x] Add opt-in per-character history/draft storage, retention and reviewed clearing outside profile exports.
 - [x] Add native-echo send tracking, redacted failures and restricted-chat fallback without suppression/retries.
 - [x] Add Messenger settings and /nemui messages / messenger commands.
-- [x] Add warrior/druid/priest spell catalogue, custom learned IDs, templates and capability checks.
-- [x] Add distinct player start/success/channel observations, target correlation and cancellation handling.
-- [x] Add local/group routing, context opt-outs, duplicate/rate suppression and restriction discard behavior.
-- [x] Add Announcements settings, local-only preview and /nemui announce / status controls.
-- [x] Execute 141 Lua 5.1 behavioral checks; public/whisper sends remain mocked.
+- [x] Remove the announcement runtime/settings/commands while preserving phase 0.7 in Git history.
+- [x] Retain older announcement profile data as inert preferences; check load/import compatibility.
+- [x] Execute 121 Lua 5.1 behavioral checks; whisper sends remain mocked.
 - [ ] Verify the current build loads and renders correctly in the actual game on all three characters.
 
-The core, profiles, layout, quests, fishing, conveniences, messenger and cast announcements are implemented.
+The core, profiles, layout, quests, fishing, conveniences and messenger are implemented.
 New modules start disabled. Original addon profiles have not been imported.
-Verified interrupt/dispel/resurrection outcomes are not implemented. Broader
-non-quest tracker categories remain with Blizzard or existing addons.
+Character/stats panels and inventory tools are planned next. Broader non-quest
+tracker categories remain with Blizzard or existing addons.
 The manifest targets the local client's saved interface version, 120107.
 
-Phases 0.2 through 0.7 have implementation and automated coverage. In-game layout,
-quest, fishing, convenience, messaging and announcement acceptance remain pending,
-including secure input, actual WorldFrame resizing and real spell/channel behavior.
-The current announcement capability boundary is documented; full RSA parity is not claimed.
+Phases 0.2 through 0.6 remain in the active build with automated coverage.
+The phase 0.7 announcement implementation is archived at `3915bff`; removal is
+recorded at `7b0bc88`. In-game layout, quest, fishing, convenience and messaging
+acceptance remains pending, including secure input and actual WorldFrame resizing.
 See [README.md](README.md), [development notes](Docs/DEVELOPMENT.md) and
 [validation checklist](Docs/VALIDATION.md).
 
@@ -81,15 +100,12 @@ See [README.md](README.md), [development notes](Docs/DEVELOPMENT.md) and
 | Core/Whispers.lua | Player/Battle.net identities, native event capture and manual send tracking. |
 | Modules/Messenger.lua / MessengerUI.lua | Redacted lifecycle, conversation window and unread notifications. |
 | Options/Messenger.lua | Messenger layout, history privacy and reviewed clearing. |
-| Core/Announcements.lua | Catalogue, safe templates and class/spellbook capability checks. |
-| Modules/Announcements.lua | Player cast observations, target correlation, routing and rate policy. |
-| Options/Announcements.lua | Scoped spell editor, local preview and capability/status controls. |
 | Tests/ | Lua 5.1 behavioral checks with an explicit WoW API mock. |
 | ROADMAP.md | Feature inventory, implementation phases and acceptance criteria. |
 
 For the first in-game check, restart WoW if it was already open when the folder
 was created, check NemUI in the AddOns list, log in and type `/nemui`. The expected
-response opens the settings window. `/nemui status` reports version 0.7.0-dev,
+response opens the settings window. `/nemui status` reports version 0.7.1-dev,
 active profile and module status. There is no automatic startup message.
 Reload and run `/nemui status` again;
 check for errors with the existing BugGrabber/BugSack tools.
@@ -119,7 +135,7 @@ are called out explicitly.
 ### Core, settings and profiles
 
 - [x] Central module registry with dependency ordering, enable/disable, error isolation and cleanup.
-- [x] Settings window with Overview, Modules, Profiles, Viewport, Minimap, Quests, Tools, Messenger and Announcements pages.
+- [x] Settings window with Overview, Modules, Profiles, Viewport, Minimap, Quests, Tools and Messenger pages.
 - [ ] Searchable settings as the number of options grows.
 - [x] Named base profiles with account, character and specialization scopes.
 - [x] Copy, export, import and reset profiles; reset individual modules by scope.
@@ -148,8 +164,8 @@ are called out explicitly.
 - [ ] Optional self-highlight and achievement-tracker enhancements.
 - [ ] Tooltips with class styling, item level, inspect-cache details, mount
   identification and collection status where supported.
-- [ ] Later optional character/gear/stat presentation, reflecting Horizon's
-  currently unused Essence-style feature area rather than making it mandatory.
+- [ ] Character/gear/stat presentation is now an active planned feature; see the
+  dedicated section below rather than treating the unused Essence profile as its specification.
 
 ### Minimap and quick information
 
@@ -228,23 +244,13 @@ Do not send messages as part of automated development checks. Use deliberate
 in-game checks for transport behavior. Ordinary Lua error logs must exclude
 message contents.
 
-### Announcements: RSA-style features
+### Archived scope: announcements
 
-- [x] Class/spellbook and channel capability checks for warrior, druid and priest.
-- [x] Per-spell opt-ins, templates, substitutions, custom learned IDs and local-only preview.
-- [x] Account/character/spec rules and solo/party/raid/instance/PvP context gates.
-- [x] Local, automatic group, home party/raid and instance-group destinations; duplicate/rate suppression.
-- [x] Observable start/success/channel events for configured utility and resurrection casts.
-- [ ] Support interrupt, dispel and outcome details only when the game exposes
-  the necessary non-restricted information.
-- [x] Distinguish cast start, cast success and channel start; explicitly mark verified effects unavailable.
-- [x] Report unavailable data/capabilities; discard restricted events and stale targets without replay.
-- [ ] Complete live acceptance for selected warrior/druid/priest spells, targets and channels.
-
-Announcements are compatibility-dependent. Do not declare full RSA parity until
-the selected spells, substitutions and channels have been checked in the current
-client, including group content. A manual announcement control, if added, must
-be presented as a manual action rather than a confirmed spell outcome.
+RSA replacement and spell announcements are outside the active release plan.
+Their core, runtime, settings, commands and development fixtures were removed in
+`7b0bc88`. The previous implementation, guide, 141-check baseline and live checklist
+remain available at commit `3915bff`. No announcement-specific acceptance or
+outcome adapters are required for the revised release.
 
 ### Convenience tools: selected additions from the settings audit
 
@@ -258,7 +264,7 @@ be presented as a manual action rather than a confirmed spell outcome.
 - [x] Reversible native auto-loot, loot-at-mouse and AFK settings.
 - [x] Native crafting-order reagent column colors and available quantity/source tooltip detail.
 
-### Later extensions
+### Deferred tools reopened for phase 0.11
 
 - [ ] Sensei-style class-resource bars with per-class/spec behavior.
 - [ ] CooldownManagerCentered-style layout and styling of the native manager.
@@ -267,8 +273,35 @@ be presented as a manual action rather than a confirmed spell outcome.
 - [ ] Small world-content/Delves summary widgets if the tracker/browser leave
   useful gaps after the core modules are finished.
 
-Large bag, auction, guide, encounter-database, appearance-studio and route-planning
-systems remain outside the first release. Keep those specialist addons available.
+### Character stats and equipment: active planned scope
+
+- [ ] Optional character panel with equipped items and available item-level data.
+- [ ] Primary/secondary stats with rating and percentage shown distinctly.
+- [ ] Useful defense/general stats with role/spec-aware display preferences.
+- [ ] Per-slot durability, available gem/enchant details and explicit unknown states.
+- [ ] Manual native equipment-set actions and factual item comparisons.
+- [ ] Diminishing-return explanations only after current rules and displayed values are verified.
+- [ ] Shared layout/theme/profile controls and reversible ownership of the native character UI.
+
+Stat optimization, simulated upgrade rankings and a photo/transmog studio remain
+separate specialist tasks; a displayed stat difference is not a DPS prediction.
+
+### Bags and inventory: active planned scope
+
+- [ ] One optional bags window with native item actions, search and free-space counts.
+- [ ] Quality/type filters, favorites and configurable display categories.
+- [ ] Available item-level, binding, equipment-set, reagent and collection indicators.
+- [ ] User-triggered native sorting, with logical categories independent of physical slot movement.
+- [ ] Lock/split/cursor/confirmation behavior and existing vendor exclusion integration.
+- [ ] Character-bank and Warband views gated by actual API visibility/access.
+- [ ] Own dated character/location snapshots for offline searches and item counts.
+- [ ] Shared Warband counts recorded once, with explicit stale/unseen states.
+- [ ] Snapshot storage separate from profile exports, bounded retention and reviewed clearing.
+- [ ] Single-owner checks and native bag restoration on disable/error.
+
+Auction, guide, encounter-database, appearance-studio and route-planning systems
+remain outside the first release. Keep specialist addons available until each
+chosen replacement has passed live acceptance.
 
 ## Delivery phases
 
@@ -283,11 +316,15 @@ after its stated behavior is implemented and the relevant game checks have passe
 | 0.4: Objectives and world quests | Shared quest model, quest tracker, world-quest browser, map actions and settings implemented; 66 checks pass overall. | Live selection/tracking stays consistent as zones, quest state and rewards change; native content/restoration is verified. |
 | 0.5: Fishing and conveniences | Fishing, vendor/quest/loot, acceptance, interface and reagent tools plus settings implemented; 90 checks pass overall. | Live secure input, transactions, exclusions, modifier behavior and restoration are verified before existing addons are retired. |
 | 0.6: Messenger | Conversation window, player/Battle.net transport, privacy/retention, drafts, notifications and settings implemented; 120 checks pass overall with mocked sends only. | Deliberate live send/receive, privacy/reload, links and restriction transitions pass; native handling remains intact. |
-| 0.7: Announcements | Catalogue, templates/editor, cast events, guarded group routing and capability display implemented; 141 checks pass overall with mocked sends. | Selected spells/targets/channels pass live checks; unsupported effects and restriction limits remain explicit. |
-| 0.8: Presentation | Notifications, optional tooltips/loot styling, polish and migration tooling. | A consistent visual system and repeatable imports work without overwriting original settings. |
-| 0.9: Character validation | Neiwa, Elunarÿa and Maranzya comparisons, compatibility checks and cleanup. | Required workflows match the agreed scope and no unresolved blocking errors remain. |
+| 0.7: Announcements (archived) | Original cast-observation implementation and 141-check baseline retained in Git history. | No longer a release requirement; no further RSA parity work planned. |
+| 0.8: Character and stats | Character panel, stats, item levels, durability and available gear details. | Values match native data on the three characters; unavailable data stays explicit and native UI restoration works. |
+| 0.9: Bags | Bags window, search, display categories, indicators and deliberate native item actions. | No item loss or stale slot actions; native cursor, locks, confirmations, combat and disable behavior pass live checks. |
+| 0.10: Bank and alt inventory | Character/Warband views and bounded dated snapshots/search. | Access gates work; offline data is labeled, locations are not double-counted and snapshots stay outside profile exports. |
+| 0.11: Deferred gameplay tools | Resource bars, native cooldown layout, selected talent conveniences, Vault and tracker gaps. | Each capability has a scoped implementation and independent current-client/live acceptance. |
+| 0.12: Presentation | Notifications, optional tooltips/loot styling, polish, searchable settings and migration tooling. | A consistent visual system and repeatable imports work without overwriting original settings. |
+| 0.13: Character validation | Neiwa, Elunarÿa and Maranzya comparisons, compatibility checks and cleanup. | Required workflows match the revised scope and no unresolved blocking errors remain. |
 | 1.0: First complete release | Package, instructions, notices and final acceptance. | Only features verified in game are described as supported; retired addon features have working replacements. |
-| Later | Resources, cooldown styling, talent conveniences and requested extensions. | Each extension has its own scope and acceptance checks. |
+| Later | Stat optimization, advanced bag rules and other separately requested extensions. | Each extension has its own scope and acceptance checks. |
 
 ## Planned structure as modules are added
 
@@ -306,7 +343,7 @@ NemUI/
   Tests/         # Development checks; not loaded by WoW
   Docs/          # Architecture and in-game acceptance checks
   Modules/       # Objectives, Minimap, Viewport, WorldQuests, Fishing,
-                 # Messenger, Announcements, Notifications and Convenience
+                 # Messenger, Character, Bags, Inventory, Notifications and Convenience
   Locales/       # User-facing labels
   Media/         # Original or appropriately licensed visual assets
 ```

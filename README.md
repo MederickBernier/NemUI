@@ -3,8 +3,13 @@
 Your interface. Your way.
 
 NemUI is a modular Retail WoW interface suite named for Neiwa, Elunarÿa and
-Maranzya. Version **0.7.0-dev** provides the core, profiles, layout, quest tools,
-fishing, conveniences, whisper messenger and optional spell announcements.
+Maranzya. Version **0.7.1-dev** provides the core, profiles, layout, quest tools,
+fishing, conveniences and the optional whisper messenger.
+
+The active roadmap now prioritizes **character stats/gear, bags and bank/alt
+inventory**, followed by previously deferred tools. RSA replacement has been
+dropped as a release goal and removed from the loaded build. See the
+[revised scope and settings review](Docs/CHARACTER-INVENTORY-PLAN.md).
 
 ## Open settings
 
@@ -20,8 +25,6 @@ button or **Options > AddOns > NemUI > Open NemUI**.
 | `/nemui tools` | Open fishing and convenience settings. |
 | `/nemui fish` | Start/end a fishing session; open settings if the module is disabled. |
 | `/nemui messages` or `/nemui messenger` | Toggle conversations; open Messenger settings if disabled. |
-| `/nemui announce` or `/nemui announcements` | Open announcement settings. |
-| `/nemui announce status` | Print a local announcement status/counter report. |
 | `/nemui status` | Print readiness, current profile/scope and module/error counts. |
 | `/nemui version` | Print the development version. |
 | `/nemui help` | List commands. |
@@ -42,102 +45,21 @@ the slash command and native settings entry remain available.
 - **Quests:** configure tracker layout/behavior and world-quest list layout.
 - **Tools:** Fishing, Vendor, Quests / loot, and Other tools sections.
 - **Messenger:** window layout, opening/notification behavior and history privacy.
-- **Announcements:** routing/contexts, spell editor and current capabilities.
 
 The window is draggable by its header and closes with Escape. It scales down to
 fit the screen when necessary. Its position is session-only in this build.
 
-## Phase 0.7: spell announcements
+## Build 0.7.1: revised scope
 
-Restart WoW after adding runtime files, then open `/nemui announce`. The module
-and every spell start **off**; the default destination is **Local only**. If RSA
-is loaded, NemUI blocks its announcement module until RSA releases ownership and
-the client reloads. Existing addon preferences/enabled states are not changed.
+Spell announcements, their settings page and their slash commands have been
+removed. The full previous implementation is preserved at commit `3915bff`;
+removal is recorded separately at `7b0bc88`. Existing saved announcement options
+remain inert data, so loading/importing an older profile neither activates the
+removed feature nor requires deleting the rest of that profile.
 
-### Configure a spell
-
-Choose **Spell editor**, browse Warrior/Druid/Priest or search a name/ID, and
-select a spell. The catalogue has 34 entries covering utility, defensive,
-interrupt/dispel casts, healing channels and resurrection casts. Its ability
-names/IDs are preferences, not a promise that every specialization knows them.
-The capability display checks the current class, spellbook, metadata and event.
-The **Capabilities** page can add a currently learned custom spell ID; new
-entries remain disabled. Up to 64 spell configurations can be stored per profile.
-
-Set **Enable after Save**, event, channel, template, target requirement and spell
-interval. **Save spell** applies the whole form in the current account/character/
-specialization scope. **Restore defaults** loads a disabled default form; save it
-to apply. A `+` in the list means the saved rule is enabled, even if unavailable
-on the current character. **Preview locally** renders the unsaved form with
-clearly labeled sample data, always locally and without observing or claiming a
-cast. It never submits a group message or changes actual event counters.
-
-Supported event meanings:
-
-| Event | What NemUI observed |
-|---|---|
-| Cast started | The player cast-start event; instant spells may not emit it. |
-| Cast succeeded | The player's success event, not a verified effect on a recipient. |
-| Channel started | The player's channel-start event, not channel completion. |
-| Verified effect | Unavailable; such a saved rule does not activate. |
-
-Failed/interrupted player casts clear their target correlation and do not create
-a successful-cast announcement. The player's **cast was interrupted** event is
-not evidence that the player interrupted somebody else. Pummel, Skull Bash,
-Silence, dispels and reflections therefore announce only their configured cast
-event. Resurrection casts do not prove that the recipient accepted or returned
-alive. No combat-log outcome adapter or inferred effect is included in this build.
-
-Templates are one line of 1–180 bytes, without raw `|` markup, using these tokens:
-
-| Token | Value |
-|---|---|
-| `{spell}` | Available localized spell name, including a resolved override. |
-| `{link}` | Native spell link when exposed by the client. |
-| `{spellID}` | The observed plain spell ID. |
-| `{stage}` | Cast started, Cast succeeded, or Channel started. |
-| `{player}` | The current player's available name. |
-| `{target}` | Intended target from the matching cast's sent event, when accessible. |
-
-Example: `{stage}: {spell}.` is the default. A resurrection-start template might
-be `Casting {spell} for {target}.` The target is not read from your current target
-after the cast: NemUI correlates an accessible sent-event name with that cast's
-GUID, for at most 30 seconds. Secret/unavailable names, unrelated casts and expired
-or discarded correlations cannot supply `{target}`. A missing requested token,
-required target, or expansion over 255 bytes suppresses output with status feedback.
-
-### Routing, contexts and limits
-
-Enable the module on **Routing / contexts** after saving the desired spell rules.
-Per-spell **Use default** inherits the global destination; other choices are Local
-only, Automatic group, Home party, Home raid and Instance group. Automatic group
-prefers the instance group, then the home raid/party, otherwise local output.
-Explicit home-party output requires a home party rather than a raid. No SAY,
-YELL, guild, whisper, custom-channel or hidden-addon-message automation is included.
-
-Solo, party and raid switches mute their contexts. **Allow inside instances** is
-an additional map-context gate; PvP refers to battleground/arena contexts and is
-off by default. Missing/restricted group information is not guessed. Context
-opt-outs mute all output, including local fallback. Optional local fallback is
-used for an unavailable chosen group or rejected/erroring group submission and
-is labeled **Local fallback**. It does not claim public delivery.
-
-The global interval is 1–30 seconds; each spell has an additional 1–120-second
-interval. Default intervals are 1.5 and 5 seconds. Repeated cast/stage identities
-are deduplicated; excess output is dropped, not delayed. The counters distinguish
-local output, public submission attempts accepted by the API, failures, duplicate
-suppression and rate limiting. API acceptance is not a delivery/read receipt.
-
-Chat/cast restrictions, secret fields and pending specialization/profile changes
-can suppress events. Restriction transitions and context/settings changes discard
-old target data. Nothing is queued for the end of a restriction and no public
-send is retried. Future accessible events resume under current rules. Cached
-targets, cast identities, cancellation markers, counters and actual messages are
-session data, not profile exports; status diagnostics omit message/target payloads.
-
-All automated group sends use mocks. Actual class spells, aliases, targets,
-channels and restriction transitions still require the live checklist before
-retiring RSA. This build does not claim full RSA parity.
+Restart WoW to unload code from an already-running session. Existing RSA and
+other addon settings have not been changed. Character stats, bags and bank/alt
+inventory are planned next, followed by the deferred tools listed in the roadmap.
 
 ## Phase 0.6: whisper messenger
 
@@ -493,14 +415,13 @@ Implemented: core/profile foundation, settings, launcher, viewport panels, optio
 world-view resizing, minimap layout/widgets/zoom, button drawer, quest objective
 tracker and world-quest browser with shared native tracking/map actions, fishing
 sessions, vendor/quest/loot helpers, acceptance and interface conveniences, and
-the native crafting-order reagent enhancement, whisper messenger and guarded
-player-cast announcements.
+the native crafting-order reagent enhancement and whisper messenger.
 
-Not yet implemented: broader non-quest tracker categories, verified spell-effect
-announcements and later convenience extensions. Existing addon
+Not yet implemented: character/stats panels, bags and bank/alt inventory,
+broader non-quest tracker categories and later convenience extensions. Existing addon
 settings and enabled states have not been changed.
 
-**141 Lua 5.1 checks pass.** They cover data and mocked API behavior, not actual
+**121 Lua 5.1 checks pass.** They cover data and mocked API behavior, not actual
 rendering, protected actions, taint or live client restrictions. Follow the
 [in-game checklist](Docs/VALIDATION.md) before treating the build as validated.
 

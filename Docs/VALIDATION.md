@@ -1,8 +1,8 @@
-# Phase 0.7 validation (including core/layout/quest/tool/messenger regressions)
+# Build 0.7.1 validation (including core/layout/quest/tool/messenger regressions)
 
 ## Automated results
 
-141 Lua 5.1 checks pass for phase 0.7. All runtime files were loaded from
+121 Lua 5.1 checks pass for build 0.7.1. All runtime files were loaded from
 the manifest by the harness. Profile input fuzz checks use 200 deterministic
 malformed strings. Git whitespace checks passed.
 
@@ -59,17 +59,11 @@ auto-open, scrolled unread history, native composer opening, standard-link allow
 list, texture stripping, combat/layout suspension, reviewed clearing and partial
 window failure cleanup. No live whispers were sent by the harness.
 
-Announcement coverage includes class/spellbook/current-override capability,
-strict literal/bounded templates, unavailable verified effects, separate start/
-success/channel events, intended-target correlation, cast failure/cancellation,
-secret fields and expired targets. Routing checks cover local, automatic instance/
-home-raid/home-party ordering, solo and context opt-outs, unknown group state,
-redacted group API failures and optional local fallback. Duplicate/rate suppression,
-restriction transitions with no replay, bounded runtime maps, disabled/conflicting
-modules and redacted handler errors are checked. Editor tests cover explicit Save,
-unsaved local preview, invalid forms, custom disabled defaults, immediate scope
-refresh, profile export excluding observed targets/GUIDs and local status output.
-All group sends use mocks; no real announcement was transmitted by development tools.
+Announcement removal coverage loads an old enabled rule, opens all eight
+settings pages and transfers the older profile while preserving its inert data.
+No announcement module/page exists, cast events produce no chat output and the
+retired commands receive the normal unknown-command response. The original 21
+announcement checks are preserved in Git with the removed implementation.
 
 These are behavioral checks using a WoW API mock. No in-game validation has been
 performed by the development harness.
@@ -80,7 +74,7 @@ performed by the development harness.
   NemUI is available and enabled in the AddOns list.
 - [ ] Log in and run `/nemui status`. Verify readiness, the character/spec label,
   current profile and one active launcher module without new Lua errors.
-- [ ] Open `/nemui`, navigate all nine pages and the Quests, Tools, Messenger and Announcements sections, move the window and close with
+- [ ] Open `/nemui`, navigate all eight pages and the Quests, Tools and Messenger sections, move the window and close with
   Escape. Check that text and controls fit at the actual display/UI scale.
 - [ ] Change accent and scale; verify the launcher and settings styling update.
 - [ ] Open NemUI through the native AddOns settings entry.
@@ -330,74 +324,17 @@ continue using fixtures/mocks; do not send test whispers through tools.
   chat/API error payloads into diagnostic output. Repeat acceptance on Neiwa,
   Elunarÿa and Maranzya before retiring the existing messenger.
 
-## Live announcement acceptance
+## Announcement removal acceptance
 
-Start with local output and deliberate casts. Public group checks must be manual
-and understood by the group; automated checks continue to use mocks only.
+- [ ] Restart WoW so an already-loaded copy of the old module is unloaded.
+- [ ] Open `/nemui`: eight pages, no Announcements page/module and no new Lua errors.
+- [ ] Check a profile created by build 0.7.0, including a previously enabled spell.
+  Other modules/settings should load normally; casting must not trigger a NemUI
+  spell announcement. Do not delete the profile to handle its retired preferences.
+- [ ] Confirm `/nemui help` omits announcements and the old commands do not open a
+  removed page or invoke an output path.
+- [ ] Verify existing RSA settings/enabled state remain unchanged.
 
-- [ ] Restart WoW for runtime additions. `/nemui announce` should open settings
-  without enabling the module, any spell, or public output. Default destination is LOCAL.
-- [ ] Check the RSA-loaded blocked reason without changing another addon's
-  settings. After manually releasing ownership/reloading, enable NemUI announcements.
-- [ ] Check Routing / contexts, Spell editor and Capabilities at the actual
-  resolution/UI scale. Catalogue search/paging, readonly combat controls and scoped
-  checkboxes should show the current saved/form state correctly.
-- [ ] On Neiwa, inspect learned warrior entries, including Pummel, Taunt, Rallying
-  Cry, Spell Reflection and relevant defensives. On Elunarÿa check Rebirth/Revive,
-  Innervate, Roar, Skull Bash, dispel casts and Tranquility. On Maranzya check
-  resurrection, Power Infusion, utility/defensives, dispels and healing channels.
-  Entries not learned in that specialization should be unavailable.
-- [ ] Preview an unsaved template, including localized names/link and sample
-  target/player tokens. It must be labeled no-cast-observed, stay local and leave
-  actual counters unchanged even when a group destination is configured.
-- [ ] Set a rule enabled in the form but do not Save. Verify actual casts still
-  use saved rules. Save all fields, then check that Restore defaults also requires
-  Save and returns the saved rule to disabled when applied.
-- [ ] Cast a spell configured for success. Compare the actual native success
-  event and local output. Do not treat a Pummel/dispel/reflection success line as
-  proof of the corresponding combat outcome.
-- [ ] Test a cast-time resurrection/start rule, then cancel/fail it. Only the
-  start observation should be announced; a cancelled cast must not produce a
-  completion/effect claim. No accepted resurrection/alive-recipient claim is supported.
-- [ ] Test a channel-start rule. A success/channel-start event must not be
-  described as channel completion. Selecting verified effect must show unavailable
-  and produce no actual announcement.
-- [ ] Test a matching accessible sent target, a different current target after
-  cast submission, mouseover/self-target cases, missing/secret target data and an
-  expired correlation. Never substitute the current target for missing evidence.
-- [ ] Test missing placeholders, long localized links/names and expansion over
-  255 bytes. Suppression/feedback should occur without truncated/partial public output.
-- [ ] Check actual spell overrides/variants and a learned custom ID. An explicit
-  actual-ID rule should win over an alias without duplicate output; unavailable
-  or passive/non-emitting IDs must not be described as verified event support.
-- [ ] Verify global and per-spell intervals, duplicate cast/stage suppression,
-  repeated legitimate casts and cancellation markers. Dropped output must never
-  appear later from a send queue or automatic retry.
-- [ ] After local acceptance, deliberately verify home-party, home-raid and
-  instance-group routes. AUTO should prefer the instance group. Solo AUTO is
-  local; explicit missing groups use only the configured local fallback or suppression.
-- [ ] Check solo/party/raid opt-outs, inside-instance preference and battleground/
-  arena preference. Context opt-outs must mute fallback too. Unknown group state
-  should suppress output rather than assume a solo context.
-- [ ] Enter/leave relevant encounter, challenge-mode, PvP and chat restriction
-  contexts. Activating transitions must discard old targets before protected
-  payload handling; no secret-value errors, hidden replay or restricted send attempts.
-- [ ] After restrictions end, cast again and confirm fresh accessible events
-  resume under current settings. Do not reconstruct or replay blocked events.
-- [ ] Test a rejected/failed group submission with fallback on/off. Feedback and
-  local output must not claim group delivery; no public retry should occur.
-- [ ] Change groups, zones, specs and profile scopes during suitable cast states.
-  Old intended targets must not carry into a new context, and deferred profile
-  changes must not cause output from the wrong specialization preferences.
-- [ ] Export/import settings. Per-spell rules/templates should transfer, while
-  observed names, cast GUIDs, rendered messages and counters should not.
-- [ ] Run `/nemui announce status`. Check that diagnostics contain only fixed
-  status/counters rather than raw targets, templates or native API exceptions.
-- [ ] Disable the module, reload and check event/timer cleanup. Existing addons'
-  enabled states and settings must remain untouched. Review BugSack/taint and
-  actual client performance on all three characters before retiring RSA.
-
-Verified interrupt/dispel/reflection/resurrection outcome adapters remain future
-capability-dependent work. This build implements cast observations and does not
-claim full RSA parity. WorldFrame rendering/protected-frame acceptance also
-remains pending in the earlier live checks.
+Character/stats and inventory capabilities are planned, not implemented in this
+build. Their acceptance criteria are in [the revised plan](CHARACTER-INVENTORY-PLAN.md).
+WorldFrame rendering/protected-frame acceptance remains pending above.
