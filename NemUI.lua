@@ -122,6 +122,18 @@ SlashCmdList["NEMUI"] = function(message)
         else
             NemUI:Print("Not ready yet. Check Lua errors and /nemui status.")
         end
+    elseif command == "quests" then
+        if not NemUI.ready then NemUI:Print("NemUI is not ready yet."); return end
+        local module=NemUI.Modules.registry.worldQuests
+        if module.enabled then
+            local ok,err=module:Toggle(); if not ok then NemUI:Print(err) end
+        else
+            NemUI.Options:OpenQuests("world")
+            NemUI:Print("Enable World quest list here to use /nemui quests.")
+        end
+    elseif command == "tracker" then
+        if NemUI.ready then NemUI.Options:OpenQuests("display")
+        else NemUI:Print("NemUI is not ready yet.") end
     elseif command == "status" then
         NemUI:Print("v" .. NemUI.version .. " - " .. (NemUI.ready and "ready" or "not ready") .. ".")
         if NemUI.ready then
@@ -133,7 +145,7 @@ SlashCmdList["NEMUI"] = function(message)
     elseif command == "version" then
         NemUI:Print("v" .. NemUI.version)
     elseif command == "help" then
-        NemUI:Print("/nemui opens settings. Also: status, version, help.")
+        NemUI:Print("/nemui opens settings. Also: quests, tracker, status, version, help.")
     else
         NemUI:Print("Unknown command. Type /nemui help for available commands.")
     end

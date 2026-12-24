@@ -22,3 +22,4 @@ Modules/Tracker.lua
 Modules/WorldQuests.lua
 Options/Window.lua
 Options/Layout.lua
+Options/Quests.lua

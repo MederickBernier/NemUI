@@ -929,6 +929,87 @@ class QuestChecks(unittest.TestCase):
             assert(#NemUI.errors == 0)
         ''')
 
+    def test_quest_settings_commands_and_combat_read_only_controls(self):
+        self.login()
+        self.run_lua('''
+            SlashCmdList.NEMUI("quests")
+            local o=NemUI.Options
+            assert(o.currentPage == "quests" and o.questPage == "world")
+            assert(not NemUI.Modules.registry.worldQuests.enabled)
+            o.worldQuestsEnabled:Click()
+            Test:Advance(0.3)
+            assert(NemUI.Modules.registry.worldQuests.window:IsShown())
+            SlashCmdList.NEMUI("quests"); assert(not NemUI.Modules.registry.worldQuests.window:IsShown())
+            SlashCmdList.NEMUI("quests"); assert(NemUI.Modules.registry.worldQuests.window:IsShown())
+            SlashCmdList.NEMUI("tracker"); assert(o.questPage == "display")
+            o.trackerEnabled:Click()
+            o.layoutSteppers.trackerfontSize.plus:Click()
+            assert(NemUI.profile.modules.tracker.options.fontSize == 13)
+            for _,control in ipairs(o.questCycles) do
+                if control.id == "tracker" and control.key == "groupBy" then control.button:Click() end
+            end
+            assert(NemUI.profile.modules.tracker.options.groupBy == "zone")
+            Test.combat=true; Test:Fire("PLAYER_REGEN_DISABLED")
+            assert(not o.trackerEnabled:IsEnabled() and not o.worldQuestsEnabled:IsEnabled())
+            assert(not o.layoutSteppers.trackerfontSize.plus:IsEnabled())
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_quest_options_follow_scopes_and_export_without_changing_watches(self):
+        self.login()
+        self.run_lua('''
+            local p=NemUI.Profiles
+            assert(p:SetModuleOption("worldQuests","reward","currency"))
+            assert(p:SetScope("character")); assert(p:SetModuleOption("worldQuests","factionID",22))
+            assert(p:SetScope("specialization")); assert(p:SetModuleOption("tracker","fontSize",16))
+            local encoded=assert(p:Export())
+            assert(p:Import("Quest setup",encoded))
+            assert(NemUI.profile.modules.tracker.options.fontSize == 16)
+            assert(NemUI.profile.modules.worldQuests.options.reward == "currency")
+            assert(NemUI.profile.modules.worldQuests.options.factionID == 22)
+            assert(p:Select("Default")); assert(p:SetScope("account"))
+            assert(NemUI.profile.modules.worldQuests.options.factionID == 0)
+            assert(NemUI.profile.modules.tracker.options.fontSize == 12)
+            assert(NemUI.profile.modules.worldQuests.options.reward == "currency")
+            assert(not p:SetModuleOption("tracker","fontSize",0))
+            assert(not p:SetModuleOption("worldQuests","zoneID",1.5))
+            assert(Test.questWatches[1] == 1001 and Test.worldWatches[1] == 2001 and #NemUI.errors == 0)
+        ''')
+
+    def test_browser_pagination_and_narrow_toolbar_keep_actions_on_correct_quests(self):
+        self.login()
+        self.run_lua('''
+            for id=3001,3023 do
+                Test.quests[id]=NemUI:Copy(Test.quests[2001]); Test.quests[id].title="Quest " .. id
+                Test.mapQuests[100][#Test.mapQuests[100]+1]={questID=id,x=0.4,y=0.5}
+            end
+            assert(NemUI.Profiles:SetModuleOptions("worldQuests",{width=540,sort="title"}))
+            assert(NemUI.Profiles:SetModuleEnabled("worldQuests",true)); Test:Advance(0.3)
+            local browser=NemUI.Modules.registry.worldQuests
+            assert(#browser.filteredRecords == 25 and #browser.rows == 20)
+            assert(browser.toolbar:GetScale() < 1 and browser.next:IsEnabled())
+            local selected=browser.filteredRecords[21].questID
+            browser.next:Click(); assert(browser.page == 2 and browser.rows[1].record.questID == selected)
+            browser.rows[1]:Click("LeftButton"); assert(Test.superQuest == selected)
+            assert(not browser.rows[6]:IsShown() and #NemUI.errors == 0)
+        ''')
+
+    def test_tracker_error_during_combat_defers_native_restore_and_cleans_its_tooltip(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleOption("tracker","hideBlizzard",true))
+            assert(NemUI.Profiles:SetModuleEnabled("tracker",true)); Test:Advance(0.3)
+            local tracker=NemUI.Modules.registry.tracker
+            local row
+            for _,entry in ipairs(tracker.rows) do if entry.record then row=entry; break end end
+            NemUI.Quests:Tooltip(row,row.record); assert(GameTooltip:IsOwned(row))
+            Test.combat=true; NemUI.Modules:Fail(tracker,"fixture")
+            assert(NemUI.Layout.restores.tracker and not ObjectiveTrackerFrame:IsShown())
+            assert(not GameTooltip.shown and not next(NemUI.Quests.owners))
+            Test.combat=false; Test:Fire("PLAYER_REGEN_ENABLED")
+            assert(ObjectiveTrackerFrame:IsShown() and not next(NemUI.Layout.restores))
+        ''')
+
     def test_bounded_scan_and_unknown_map_do_not_invent_quests(self):
         self.login()
         self.run_lua('NemUI.Quests.mapLimit=2')
