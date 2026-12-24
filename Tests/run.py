@@ -1926,5 +1926,101 @@ class MessengerChecks(unittest.TestCase):
         ''')
 
 
+class CharacterChecks(unittest.TestCase):
+    run_lua = CoreChecks.run_lua
+    login = CoreChecks.login
+
+    def setUp(self):
+        CoreChecks.setUp(self)
+        self.lua.execute((ROOT / 'Tests/CharacterMock.lua').read_text(encoding='utf-8'))
+
+    def test_stats_keep_rating_percentage_and_native_averages_distinct(self):
+        self.login()
+        self.run_lua('''
+            local c=NemUI.Character; local s=c:Stats({autoRole=true})
+            assert(#s.attributes == 3 and s.attributes[1].value == 120 and s.attributes[2].label == "Stamina")
+            assert(s.secondary[1].value == 20 and s.secondary[1].rating == 900)
+            assert(s.secondary[4].value == 6 and #s.defense == 1)
+            local g=c:Gear(); assert(g.average == 620.5 and g.equipped == 615.2 and g.pvp == 630)
+            assert(#g.slots == 18 and g.bySlot[1].level == 615)
+        ''')
+
+    def test_role_spec_and_form_dependent_apis_are_resampled(self):
+        self.login()
+        self.run_lua('''
+            local c=NemUI.Character
+            Test.class="DRUID"; Test.primary=2; Test.role="TANK"
+            local s=c:Stats({autoRole=true}); assert(s.attributes[1].label == "Agility" and #s.defense == 4)
+            Test.class="PRIEST"; Test.primary=4; Test.role="HEALER"
+            s=c:Stats({autoRole=true}); assert(s.attributes[2].label == "Intellect" and s.secondary[1].value == 27)
+            assert(s.secondary[2].value == 17 and s.secondary[2].rating == 2000)
+            UnitSpellHaste=function() return nil end
+            assert(c:Stats({autoRole=true}).secondary[2].value == nil)
+            assert(#c:Stats({autoRole=false}).attributes == 5)
+        ''')
+
+    def test_secret_missing_error_and_nonfinite_stats_never_reuse_old_values(self):
+        self.login()
+        self.run_lua('''
+            local c=NemUI.Character; assert(c:Stats({autoRole=true}).attributes[1].value == 120)
+            local hidden={}; issecretvalue=function(value) return value == hidden end
+            UnitStat=function() return 100,hidden end
+            GetCritChance=function() error("PRIVATE_STAT_SENTINEL") end
+            GetMeleeHaste=function() return math.huge end
+            local s=c:Stats({autoRole=true})
+            assert(s.attributes[1].value == nil and s.secondary[1].value == nil and s.secondary[2].value == nil)
+            Test.statsRestricted=true; s=c:Stats({autoRole=true})
+            assert(s.restricted and s.general[1].value == nil and s.secondary[3].rating == nil)
+            for _,v in ipairs(Test.messages) do assert(not v:find("PRIVATE_STAT_SENTINEL",1,true)) end
+        ''')
+
+    def test_gear_distinguishes_empty_loading_unknown_and_native_enhancements(self):
+        self.login()
+        self.run_lua('''
+            local c=NemUI.Character; local g=c:Gear()
+            assert(g.bySlot[2].state == "empty" and g.bySlot[1].enchant == 555 and #g.bySlot[1].gems == 1)
+            assert(g.bySlot[16].enchant == 0 and g.bySlot[1].durability == 72)
+            Test.items[1001].loaded=false; g=c:Gear()
+            assert(g.bySlot[1].state == "loading" and not g.bySlot[1].name and not g.bySlot[1].enchant)
+            GetInventoryItemID=function() error("PRIVATE_GEAR_SENTINEL") end
+            assert(c:Gear().bySlot[2].state == "unavailable")
+        ''')
+
+    def test_item_links_accept_current_quality_codes_and_reject_other_markup(self):
+        self.login()
+        self.run_lua('''
+            local c=NemUI.Character
+            assert(c:ItemLink(Test.items[1001].link) and c:ItemLink(Test.items[1002].link))
+            assert(not c:ItemLink("item:1001BAD") and not c:ItemLink("spell:6552"))
+            assert(not c:ItemLink("|Tbad|t") and not c:ItemLink("item:1001\\n"))
+            assert(not c:ItemLink(string.rep("1",2049)))
+            assert(c:Display("|Hbad"):find("||Hbad",1,true))
+        ''')
+
+    def test_raw_comparison_uses_actual_modifiers_and_suppresses_unknown_data(self):
+        self.login()
+        self.run_lua('''
+            local c=NemUI.Character; local compared=c:Compare(Test.items[1001].link,Test.items[1003].link)
+            assert(compared.levelDelta == 10 and #compared.rows == 3)
+            assert(compared.rows[1].delta == 25 and compared.rows[2].delta == -50 and compared.rows[3].delta == 40)
+            Test.items[1003].loaded=false; assert(not c:Compare(Test.items[1001].link,Test.items[1003].link))
+            Test.items[1003].loaded=true
+            local hidden={}; issecretvalue=function(value) return value == hidden end
+            Test.items[1003].stats.ITEM_MOD_STRENGTH_SHORT=hidden
+            assert(not c:Compare(Test.items[1001].link,Test.items[1003].link))
+        ''')
+
+    def test_set_signatures_track_contents_and_allow_native_zero_id(self):
+        self.login()
+        self.run_lua('''
+            local c=NemUI.Character; local sets=c:Sets()
+            assert(#sets == 2 and sets[2].id == 0 and sets[2].signature)
+            local old=sets[2].signature; Test.sets[0].items[1]=1003
+            assert(c:Sets()[2].signature ~= old)
+            C_EquipmentSet.GetEquipmentSetIDs=function() return nil end
+            assert(not c:Sets())
+        ''')
+
+
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0], *remaining], verbosity=2)
