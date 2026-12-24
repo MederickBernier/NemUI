@@ -48,7 +48,8 @@ function B:ReadSlot(bag,slot,size)
     item.id=T:ID(info.itemID) and info.itemID or nil
     item.count=C:Number(info.stackCount); item.locked=self:Boolean(info.isLocked)
     item.link=C:ItemLink(info.hyperlink); item.quality=C:Number(info.quality); item.icon=C:Number(info.iconFileID)
-    item.bound=self:Boolean(info.isBound)
+    item.bound=self:Boolean(info.isBound); item.readable=self:Boolean(info.isReadable)
+    if item.quality and (item.quality < 0 or item.quality > 8 or item.quality % 1 ~= 0) then item.quality=nil end
     local location=self:Location(bag,slot)
     item.guid=location and C:Text(C:Call(C_Item and C_Item.GetItemGUID,location)[1],128) or nil
     if not item.id or not item.link or not item.count or item.count < 1 or item.count % 1 ~= 0 then return item end
@@ -100,10 +101,10 @@ function B:Scan(o)
     if not result.complete then result.free=nil end
     return result
 end
-function B:Matches(reference)
+function B:Matches(reference,readOnly)
     if type(reference) ~= "table" or not reference.signature then return end
     local current=self:ReadSlot(reference.bag,reference.slot)
-    if current and current.signature and current.signature == reference.signature and current.actionable then return current end
+    if current and current.signature and current.signature == reference.signature and (readOnly or current.actionable) then return current end
 end
 function B:View(snapshot,o,search,category,quality,bagFilter)
     if not snapshot then return {} end

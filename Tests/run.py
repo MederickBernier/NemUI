@@ -2236,6 +2236,122 @@ class BagsChecks(unittest.TestCase):
         self.lua.execute((ROOT / 'Tests/BagsMock.lua').read_text(encoding='utf-8'))
         self.run_lua('Test.bagOptions={favorites={},lockedItems={},categoryOverrides={},categoryOrder=NemUI:Copy(NemUI.Bags.categories),showEmpty=true,sortView="slot"}')
 
+    def enable(self):
+        self.login()
+        self.run_lua('assert(NemUI.Profiles:SetModuleEnabled("bags",true)); Test.bagModule=NemUI.Modules.registry.bags; assert(Test.bagModule.enabled)')
+
+    def test_bags_window_is_opt_in_and_native_item_controls_use_bound_locations(self):
+        self.enable()
+        self.run_lua('''
+            local m=Test.bagModule
+            assert(not m.window:IsShown() and not m.snapshot and #Test.nativeClicks == 0)
+            assert(m:Toggle()); assert(m.window:IsVisible() and m.snapshot.total == 8)
+            local row
+            for _,r in ipairs(m.rows) do if r.reference.key == "0:3" then row=r end end
+            assert(row:GetBagID() == 0 and row:GetID() == 3)
+            row:Click("MiddleButton"); assert(m.selected.id == 301 and #Test.nativeClicks == 0)
+            row:Click("RightButton"); assert(Test.nativeClicks[1][1] == 0 and Test.nativeClicks[1][2] == 3)
+            assert(Test.manualUses == 1 and Test.sorts == 0 and #NemUI.errors == 0)
+        ''')
+
+    def test_native_clicks_refuse_stale_replaced_locked_and_hidden_targets(self):
+        self.enable()
+        self.run_lua('''
+            local m=Test.bagModule; m:Toggle()
+            local row; for _,r in ipairs(m.rows) do if r.reference.key == "0:3" then row=r end end
+            Test.bags[0][3].guid="Replaced stack"; row:Click("RightButton"); assert(#Test.nativeClicks == 0)
+            m:RefreshData(); for _,r in ipairs(m.rows) do if r.reference.key == "0:3" then row=r end end
+            Test.bags[0][3].isLocked=true; row:Click("RightButton"); assert(#Test.nativeClicks == 0)
+            Test.bags[0][3].isLocked=false; m:RefreshData()
+            for _,r in ipairs(m.rows) do if r.reference.key == "0:3" then row=r end end
+            Test:Fire("BAG_UPDATE",0); row:Click("RightButton"); assert(#Test.nativeClicks == 0)
+            Test:Advance(1); m:Close(); row:Click("RightButton"); assert(#Test.nativeClicks == 0 and not m.snapshot)
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_stack_split_callback_rechecks_target_and_cannot_survive_row_reuse(self):
+        self.enable()
+        self.run_lua('''
+            local m=Test.bagModule; m:Toggle(); Test.splitClick=true
+            local function potion() for _,r in ipairs(m.rows) do if r.reference and r.reference.key == "0:3" then return r end end end
+            local row=potion(); row:Click("LeftButton"); assert(StackSplitFrame:IsShown())
+            local delayed=row.SplitStack
+            m.search:SetText("Potion"); assert(not StackSplitFrame:IsShown())
+            m.search:SetText(""); delayed(row,2); assert(#Test.splits == 0)
+            row=potion(); row:Click("LeftButton"); row:SplitStack(3)
+            assert(#Test.splits == 1 and Test.splits[1][1] == 0 and Test.splits[1][2] == 3 and Test.splits[1][3] == 3)
+            Test:Advance(5); assert(#Test.splits == 1 and #NemUI.errors == 0)
+        ''')
+
+    def test_native_sort_requires_review_current_contents_and_no_locks_or_cursor(self):
+        self.enable()
+        self.run_lua('''
+            local m=Test.bagModule; m:Toggle(); assert(m:PrepareSort() and Test.sorts == 0)
+            Test.bags[0][1].stackCount=1; assert(not m:ConfirmSort() and Test.sorts == 0)
+            m:RefreshData(); Test.cursorItem=true; assert(not m:PrepareSort()); Test.cursorItem=false
+            assert(NemUI.Profiles:SetModuleOptions("bags",{lockedItems={["301"]=true}})); Test:Advance(1)
+            assert(not m:PrepareSort())
+            assert(NemUI.Profiles:SetModuleOptions("bags",{lockedItems={["301"]=false}})); Test:Advance(1)
+            Test.bags[0][1].isLocked=true; assert(not m:PrepareSort()); Test.bags[0][1].isLocked=false
+            assert(m:PrepareSort()); m.sortConfirm:Click(); assert(Test.sorts == 1)
+            Test:Advance(5); assert(Test.sorts == 1 and #Test.nativeClicks == 0 and #NemUI.errors == 0)
+        ''')
+
+    def test_favorites_and_locks_protect_existing_junk_sales_without_changing_native_rules(self):
+        self.enable()
+        self.run_lua('''
+            local m=Test.bagModule; m:Toggle(); local vendor=NemUI.Modules.registry.vendor
+            assert(vendor:Junk(0,1))
+            local row; for _,r in ipairs(m.rows) do if r.reference.key == "0:1" then row=r end end
+            row:Click("MiddleButton"); m.favorite:Click(); Test:Advance(1)
+            assert(NemUI.profile.modules.bags.options.favorites["101"] and not vendor:Junk(0,1))
+            assert(NemUI.Profiles:SetModuleOptions("bags",{favorites={["101"]=false},lockedItems={["101"]=true}})); Test:Advance(1)
+            assert(not vendor:Junk(0,1))
+            assert(NemUI.Profiles:SetModuleEnabled("bags",false)); assert(not vendor:Junk(0,1))
+            assert(#Test.sales == 0 and Test.sorts == 0 and #Test.nativeClicks == 0 and #NemUI.errors == 0)
+        ''')
+
+    def test_combat_ui_suspension_native_visibility_and_disable_release_resources(self):
+        self.enable()
+        self.run_lua('''
+            local m=Test.bagModule; m:Toggle(); assert(not Test.nativeBags)
+            OpenAllBags(); assert(Test.nativeBags and not m.window:IsShown())
+            m:Open(); Test.combat=true; Test:Fire("PLAYER_REGEN_DISABLED")
+            assert(not m.window:IsVisible() and not m.snapshot and #Test.nativeClicks == 0)
+            Test.combat=false; Test:Fire("PLAYER_REGEN_ENABLED"); Test:Advance(1)
+            assert(m.window:IsVisible())
+            UIParent:Hide(); assert(not m.window:IsVisible()); UIParent:Show()
+            assert(m.window:IsVisible())
+            assert(NemUI.Profiles:SetModuleEnabled("bags",false))
+            assert(not m.window:IsShown() and not next(m.events) and not next(m.timers) and not NemUI.Layout.members.bags)
+            assert(Test.nativeBags and #NemUI.errors == 0)
+        ''')
+
+    def test_conflicting_bag_owners_block_without_changing_their_configuration(self):
+        self.login()
+        self.run_lua('''
+            Test.loadedAddons.Baganator=true
+            assert(NemUI.Profiles:SetModuleEnabled("bags",true))
+            local m=NemUI.Modules.registry.bags; assert(m.status == "blocked" and not m.enabled and Test.loadedAddons.Baganator)
+            Test.loadedAddons.Baganator=false; NemUI:ApplyProfile("released"); assert(m.enabled); m:Open()
+            Test.loadedAddons.BetterBags=true; Test:Fire("ADDON_LOADED","BetterBags")
+            assert(m.status == "blocked" and not m.enabled and Test.loadedAddons.BetterBags and #NemUI.errors == 0)
+        ''')
+
+    def test_visible_refresh_is_coalesced_hidden_reads_stop_and_requests_are_bounded(self):
+        self.enable()
+        self.run_lua('''
+            local m=Test.bagModule; Test.bagMeta[201].loading=true; m:Toggle(); assert(#Test.bagRequests == 1)
+            for i=1,20 do Test:Fire("BAG_UPDATE",0) end
+            local count=0; for _ in pairs(m.timers) do count=count+1 end; assert(count == 1)
+            Test:Advance(1); assert(#Test.bagRequests == 1)
+            m.refresh:Click(); assert(#Test.bagRequests == 2)
+            for id=10000,10100 do m:LoadItem(id) end
+            count=0; for _ in pairs(m.requests) do count=count+1 end; assert(count == 64)
+            m:Close(); Test:Fire("BAG_UPDATE",0); assert(not m.refreshTimer)
+            assert(#Test.nativeClicks == 0 and #NemUI.errors == 0)
+        ''')
+
     def test_backpack_equipped_reagent_slots_and_free_space_are_bounded(self):
         self.login()
         self.run_lua('''

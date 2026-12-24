@@ -36,6 +36,8 @@ Modules/Messenger.lua
 Modules/MessengerUI.lua
 Modules/Character.lua
 Modules/CharacterUI.lua
+Modules/Bags.lua
+Modules/BagsUI.lua
 Options/Window.lua
 Options/Layout.lua
 Options/Quests.lua
