@@ -1,8 +1,8 @@
-# Phase 0.3 validation (including core regressions)
+# Phase 0.4 validation (including core/layout regressions)
 
 ## Automated results
 
-41 Lua 5.1 checks passed on 24 December 2026. All runtime files were loaded from
+66 Lua 5.1 checks passed on 24 December 2026. All runtime files were loaded from
 the manifest by the harness. Profile input fuzz checks use 200 deterministic
 malformed strings. Git whitespace checks passed.
 
@@ -19,6 +19,19 @@ minimap shape/geometry/wheel restoration, unavailable coordinates, instance
 metadata, zoom resets, competing manager checks, square launcher dragging, drawer
 candidate filtering/restoration, late buttons in combat and native visibility.
 
+Quest coverage includes native regular/world watches, shared selection, watch
+limits, delayed title/reward loads and request throttling, deduplication, quest
+completion and repeatable reacceptance, expired rows, literal search, reward
+categories, faction/elite/zone filters, grouping/collapsing, objective progress,
+map scopes, waypoint validation, bounded/no-map scans and reference-count cleanup.
+Views exercise shared row actions, 20-row pagination, narrow toolbar scaling,
+live filters without unrelated module restarts, Escape/layout resumption, combat
+visibility and read-only updates, scoped/exported settings, optional native
+suppression/restoration, competing tracker ownership, deferred error restoration,
+tooltip cleanup, mouseover cleanup and restricted/unavailable objective values.
+Completed scans report idle to views; stopping the last consumer during a batch
+does not schedule more work.
+
 These are behavioral checks using a WoW API mock. No in-game validation has been
 performed by the development harness.
 
@@ -28,7 +41,7 @@ performed by the development harness.
   NemUI is available and enabled in the AddOns list.
 - [ ] Log in and run `/nemui status`. Verify readiness, the character/spec label,
   current profile and one active launcher module without new Lua errors.
-- [ ] Open `/nemui`, navigate all five pages, move the window and close with
+- [ ] Open `/nemui`, navigate all six pages and the three Quests sections, move the window and close with
   Escape. Check that text and controls fit at the actual display/UI scale.
 - [ ] Change accent and scale; verify the launcher and settings styling update.
 - [ ] Open NemUI through the native AddOns settings entry.
@@ -93,6 +106,57 @@ performed by the development harness.
 - [ ] With a known competing manager loaded, confirm the module reports blocked
   without changing that addon's settings or reporting a Lua failure.
 - [ ] Review Lua errors and actual in-game behavior on all three characters.
+
+## Live quest acceptance
+
+- [ ] Begin with tracker and world-quest list disabled. `/nemui tracker` opens
+  layout settings; `/nemui quests` opens list settings without enabling it.
+- [ ] Enable only the tracker. Check watched regular quests and world quests
+  against the native quest log. Blizzard's tracker should remain available.
+- [ ] Test campaign, daily, weekly and bonus quest objectives where available.
+  Complete an objective and check text/progress without manually refreshing.
+- [ ] Toggle tracked-only, local world quests, current-zone and completed rules.
+  Compare groups, sorting, collapsed groups and the top -/+ fold control.
+- [ ] Unlock/drag the header, change width/height/font, and check panel-aware
+  bounds at the actual UI scale. Hover both the background and clickable rows
+  while fading is enabled; the whole tracker should return to full opacity.
+- [ ] Check hide-in-combat and hide-in-instances independently. With combat
+  hiding off, objectives may update but quest actions must not change tracking.
+- [ ] Enable the list independently, then alongside the tracker. Verify data,
+  title/reward loading placeholders and completed scan status.
+- [ ] Use `/nemui quests`, close/X, Escape and the settings toggle. Hidden list
+  state should survive ordinary layout refreshes; reopening should refresh data.
+- [ ] Check zone, continent, map-area and current-world scopes. Change the open
+  world map with map scope active; close it and verify the local-zone fallback.
+- [ ] Check reward/elite/zone/faction/tracked filters, literal search and every
+  sort. Compare reward amounts to Blizzard's tooltips. Unavailable areas/data
+  should show an honest empty/loading result rather than fabricated quests.
+- [ ] Use a scope with over 20 quests and page both directions. Check that row
+  actions target the displayed quest and narrow-width toolbar controls fit.
+- [ ] Select a quest in either view. Confirm both views, the native map and
+  native super-tracking agree. Shift-left toggles the correct native watch and
+  does not clear a different selected quest. Check native watch-limit failure.
+- [ ] Right-click a regular quest for details and an unaccepted world quest for
+  its map. Shift-right should set a native waypoint only when supported; missing
+  coordinates and unsupported maps should give feedback without moving it.
+- [ ] Track/untrack through Blizzard's UI and existing addons. NemUI should
+  follow native watches without maintaining a competing saved list.
+- [ ] Complete/turn in a quest, finish a world quest, cross an expiration time,
+  change zones and reaccept a repeatable. Check removed and new objectives.
+- [ ] Change list filters and tracker options in Character/Spec scopes. Switch
+  specs/profiles and reload to confirm saved choices and inherited defaults.
+- [ ] Test Alt+Z, a cutscene and Blizzard Edit Mode with both windows enabled.
+  They should resume in the correct positions, preserving an intentionally closed list.
+- [ ] Test optional native suppression only after reviewing its settings warning.
+  Check normal outside-instance restoration on disable and instance entry. Verify
+  achievements, scenario/Delve/Mythic+ and quest-item controls remain available
+  through the native tracker when required; NemUI has no replacement for them yet.
+- [ ] With a known competing tracker manager loaded, check suppression is
+  unavailable and NemUI reports why without changing its settings.
+- [ ] Disable each quest module, then both. Owned windows, tooltips, events and
+  timers should stop; native watch state should remain as deliberately set.
+- [ ] Review Lua errors, protected-action/taint reports and client CPU/memory on
+  all three characters before retiring existing quest addons.
 
 ## Remaining announcement feasibility work
 

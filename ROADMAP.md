@@ -6,7 +6,7 @@ NemUI brings the selected features of HorizonSuite, SunnArt, WorldQuestsList,
 BetterFishing, WhisperMessenger and RSA into one coordinated addon. It is named
 for **N**eiwa, **E**lunarÿa and **M**aranzya.
 
-## Current build: 0.3.0-dev
+## Current build: 0.4.0-dev
 
 - [x] Create the NemUI addon folder and Retail manifest.
 - [x] Add a Lua entry point and private addon namespace for future modules.
@@ -19,16 +19,21 @@ for **N**eiwa, **E**lunarÿa and **M**aranzya.
 - [x] Add four viewport panels with independent styles and optional game-view resizing.
 - [x] Add native minimap layout, widgets, zoom and an optional LibDBIcon drawer.
 - [x] Add dedicated Viewport and Minimap settings pages.
-- [x] Execute 41 Lua 5.1 behavioral checks, including restoration and suspension.
+- [x] Add one shared quest model and native tracking, selection, map and waypoint actions.
+- [x] Add quest objectives, progress, grouping, sorting, collapsing and visibility controls.
+- [x] Add a paginated world-quest browser with filters, search and delayed reward data.
+- [x] Add Quests settings and /nemui quests / tracker commands.
+- [x] Execute 66 Lua 5.1 behavioral checks, including restoration and quest-state transitions.
 - [ ] Verify the current build loads and renders correctly in the actual game on all three characters.
 
-The core, profiles, settings, viewport panels and minimap modules are implemented.
-New layout modules start disabled. Original addon profiles have not been imported.
-Tracker, world quests, fishing, messenger and announcements are not active yet.
+The core, profiles, settings, viewport panels, minimap and quest modules are implemented.
+New modules start disabled. Original addon profiles have not been imported.
+Fishing, messenger and announcements are not implemented yet. Broader non-quest
+tracker categories remain with Blizzard or existing addons.
 The manifest targets the local client's saved interface version, 120107.
 
-Phases 0.2 and 0.3 have implementation and automated coverage. In-game layout
-acceptance, including actual WorldFrame resizing, remains pending. RSA feasibility
+Phases 0.2 through 0.4 have implementation and automated coverage. In-game layout
+and quest acceptance, including actual WorldFrame resizing, remain pending. RSA feasibility
 work remains separate follow-up work.
 See [README.md](README.md), [development notes](Docs/DEVELOPMENT.md) and
 [validation checklist](Docs/VALIDATION.md).
@@ -47,12 +52,18 @@ See [README.md](README.md), [development notes](Docs/DEVELOPMENT.md) and
 | Modules/Minimap.lua | Native minimap layout, widgets and zoom. |
 | Modules/ButtonDrawer.lua | Conservative, reversible LibDBIcon collection. |
 | Options/Layout.lua | Dedicated panel and minimap controls. |
+| Core/Quests.lua | Shared quest model, native watches and bounded map scanning. |
+| Core/QuestActions.lua | Native quest selection, tracking, map and waypoint actions. |
+| Core/QuestViews.lua / QuestUI.lua | Filtering, sorting, grouping and reusable quest UI. |
+| Modules/Tracker.lua | Quest objectives and optional native tracker suppression. |
+| Modules/WorldQuests.lua | Paginated world-quest browser with live filters. |
+| Options/Quests.lua | Quest layout and behavior controls. |
 | Tests/ | Lua 5.1 behavioral checks with an explicit WoW API mock. |
 | ROADMAP.md | Feature inventory, implementation phases and acceptance criteria. |
 
 For the first in-game check, restart WoW if it was already open when the folder
 was created, check NemUI in the AddOns list, log in and type `/nemui`. The expected
-response opens the settings window. `/nemui status` reports version 0.3.0-dev,
+response opens the settings window. `/nemui status` reports version 0.4.0-dev,
 active profile and module status. There is no automatic startup message.
 Reload and run `/nemui status` again;
 check for errors with the existing BugGrabber/BugSack tools.
@@ -82,7 +93,7 @@ are called out explicitly.
 ### Core, settings and profiles
 
 - [x] Central module registry with dependency ordering, enable/disable, error isolation and cleanup.
-- [x] Settings window with Overview, Modules, Profiles, Viewport and Minimap pages.
+- [x] Settings window with Overview, Modules, Profiles, Viewport, Minimap and Quests pages.
 - [ ] Searchable settings as the number of options grows.
 - [x] Named base profiles with account, character and specialization scopes.
 - [x] Copy, export, import and reset profiles; reset individual modules by scope.
@@ -97,14 +108,14 @@ are called out explicitly.
 
 ### Interface and objectives: HorizonSuite-style features
 
-- [ ] Configurable objective tracker for quests, world quests, dailies and weeklies.
-- [ ] Zone/distance relevance, grouping, sorting, collapsing and completed-item rules.
+- [x] Configurable objective tracker for quests, world quests, dailies and weeklies.
+- [x] Zone/distance relevance, grouping, sorting, collapsing and completed-item rules.
 - [ ] Achievement, recipe/reagent, appearance and housing objective tracking where
   the current APIs provide the required information.
 - [ ] Delve, scenario, dungeon and Mythic+ objectives and available timers.
 - [ ] Relevant Prey and zone-event objectives where supported.
-- [ ] Click behavior shared with the world-quest browser and game map.
-- [ ] Combat, instance and mouseover visibility settings.
+- [x] Click behavior shared with the world-quest browser and game map.
+- [x] Combat/instance visibility and mouseover fading settings.
 - [ ] Queueable zone, achievement, level-up and quest notifications, with per-type
   switches and suppression during selected activities.
 - [ ] Optional styled loot, currency and reputation notifications.
@@ -125,14 +136,15 @@ are called out explicitly.
 - [x] Configurable wheel zoom and automatic zoom-out.
 - [ ] Great Vault launcher.
 - [x] Position the minimap within available viewport content bounds.
-- [ ] Connect the future objective tracker to shared bounds.
+- [x] Connect the objective tracker and world-quest list to shared bounds.
 
 ### Artwork and viewport: SunnArt-style features
 
 - [x] Independent top, bottom, left and right panels.
 - [x] Per-panel size, opacity, local texture path, color and visibility settings.
 - [x] Optional WorldFrame resizing implementation; live acceptance pending.
-- [ ] Anchor chat, minimap and objectives consistently around reserved areas.
+- [x] Anchor minimap and objectives consistently around reserved areas.
+- [ ] Add chat layout controls around reserved areas.
 - [x] Combat deferral, cutscene/Edit Mode/UI-hide suspension, and scale/resolution refresh.
 - [x] Restore captured viewport/minimap state on disable or deferred error cleanup.
 - [ ] Validate vehicles, full-screen panels and all live restoration cases in the client.
@@ -146,14 +158,16 @@ preset packs remain future work.
 
 ### World-quest browser: WorldQuestsList-style features
 
-- [ ] Browse available world quests across relevant zones and continents.
-- [ ] Filter by reward, quest type, faction/reputation and zone where available.
-- [ ] Sort by reward, time remaining, zone and other supported fields.
-- [ ] Show reward summaries, quest tooltips and expiration information.
-- [ ] Select, track and super-track through one shared objective-tracking state.
-- [ ] Map navigation and supported waypoint integration.
-- [ ] Handle delayed quest/reward data, quest expiration and unavailable zones.
-- [ ] Preserve useful filter choices per profile.
+- [x] Browse available world quests across relevant zones and continents.
+- [x] Filter by reward category, elite/non-elite, faction, zone and tracking state; search text.
+- [x] Sort by reward type/ID and amount, time remaining, zone or title.
+- [x] Show reward summaries, quest tooltips and expiration information.
+- [x] Select, track and super-track through one shared native objective-tracking state.
+- [x] Map navigation and supported native waypoint integration.
+- [x] Handle delayed quest/reward data, quest expiration and unavailable zones.
+- [x] Preserve useful filter choices per profile.
+- [ ] Add finer profession/PvP/pet-battle type filters and reward-choice detail.
+- [ ] Consider explicitly selected expansion/world roots beyond the current world hierarchy.
 
 ### Fishing: BetterFishing-style features
 
@@ -238,7 +252,7 @@ after its stated behavior is implemented and the relevant game checks have passe
 | 0.1: Starter | Current manifest, bootstrap and slash commands. | Addon appears in the list and loads without errors on all three characters. |
 | 0.2: Foundation and feasibility | Module lifecycle, settings, profiles, shared layout; early announcement and viewport proofs of concept. | Profile separation and cleanup work; compatibility limits are recorded before dependent work expands. |
 | 0.3: Layout | Viewport panels, minimap/widgets/zoom, drawer and dedicated settings implemented; 41 checks pass. | Live move/resize/disable/restore acceptance across combat, UI scaling and loading screens remains pending. |
-| 0.4: Objectives and world quests | One tracker, world-quest browser and map integration. | Selecting and tracking quests remains consistent as zones, quest state and reward data change. |
+| 0.4: Objectives and world quests | Shared quest model, quest tracker, world-quest browser, map actions and settings implemented; 66 checks pass overall. | Live selection/tracking stays consistent as zones, quest state and rewards change; native content/restoration is verified. |
 | 0.5: Fishing and conveniences | Fishing controls, vendor/quest tools, talking-head controls and quick tools. | Supported actions work, exclusions are honored and temporary changes restore correctly. |
 | 0.6: Messenger | Conversations, player/Battle.net handling, history and notifications. | Deliberate message checks pass, privacy controls work and restricted-chat fallback avoids message loss/duplication. |
 | 0.7: Announcements | Templates, contexts and supported class-specific announcements. | Selected spells/channels work in actual supported contexts; unavailable cases are clearly identified. |

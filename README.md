@@ -3,8 +3,8 @@
 Your interface. Your way.
 
 NemUI is a modular Retail WoW interface suite named for Neiwa, Elunarÿa and
-Maranzya. Version **0.3.0-dev** provides the core, profiles, settings, viewport
-panels, minimap layout and an optional addon-button drawer.
+Maranzya. Version **0.4.0-dev** provides the core, profiles, settings, viewport
+panels, minimap layout, addon-button drawer, objective tracker and world-quest list.
 
 ## Open settings
 
@@ -15,6 +15,8 @@ button or **Options > AddOns > NemUI > Open NemUI**.
 | Command | Behavior |
 |---|---|
 | `/nemui` or `/nemui settings` | Open/close the settings window. |
+| `/nemui quests` | Toggle the world-quest list; open its settings if disabled. |
+| `/nemui tracker` | Open tracker settings. |
 | `/nemui status` | Print readiness, current profile/scope and module/error counts. |
 | `/nemui version` | Print the development version. |
 | `/nemui help` | List commands. |
@@ -31,9 +33,74 @@ the slash command and native settings entry remain available.
   and reset. Changes save immediately.
 - **Viewport:** configure four edge panels, textures/colors and optional game-view resizing.
 - **Minimap:** configure map layout, information widgets, zoom and button collection.
+- **Quests:** configure tracker layout/behavior and world-quest list layout.
 
 The window is draggable by its header and closes with Escape. It scales down to
 fit the screen when necessary. Its position is session-only in this build.
+
+## Phase 0.4: objectives and world quests
+
+Both quest modules start **disabled**. Restart WoW after adding the new runtime
+files, open `/nemui`, choose **Quests**, and enable either module independently.
+Native tracking is shared with Blizzard's quest log/map and other quest addons;
+NemUI does not save a separate watched-quest list or change other addon settings.
+
+### Objective tracker
+
+The tracker shows tracked quests and world quests by default. It also supports
+all accepted quests, optional nearby untracked world quests, campaign/daily/weekly
+groups, zone grouping, distance/title/log sorting, completed-quest rules and
+collapsible groups. Objectives include numeric progress when available. Selected
+quests come first when sorting by distance; unavailable distances sort last.
+
+Configure size, font, percentage position, panel-aware bounds, combat/instance
+visibility and mouseover fading in **Tracker layout / Tracker behavior**. Unlock
+the header to drag it; the top -/+ button collapses the list. Collapsed groups
+and the folded state last for this session. Layout and behavior save per scope.
+
+**Blizzard's tracker stays visible by default.** NemUI currently covers quest
+objectives, including available bonus objectives. Achievement, recipe, scenario,
+Delve/Mythic+ and quest-item controls still rely on Blizzard or existing addons.
+The optional **Hide Blizzard tracker outside instances** hides the whole native
+tracker, including those controls. It restores native visibility in instances,
+on layout suspension and when disabled; protected restoration waits for combat
+to end. Known competing tracker managers prevent suppression. Check this option
+in game before relying on it.
+
+### World-quest list
+
+Use `/nemui quests` or **Open / close list**. The window has 20 quests per page,
+search, scope/reward/elite/zone/faction filters, tracked-only mode and sorting by
+time, title, zone or reward. Click toolbar buttons to cycle choices. Zone and
+faction choices come from discovered quests. Reward sorting groups the same
+reward type/ID before comparing amounts; it does not assign a shared value to
+different currencies or items. Reward summaries cover available item, currency,
+gold and XP data. Item choices and detailed reward valuation are future work.
+
+**This zone** and **This continent** follow the player. **Map area** follows the
+open world map, falling back to the local zone when closed. **World (available)**
+uses the current world's map hierarchy; it is not a complete cross-expansion
+catalogue. Locked/unavailable maps can return no data. Scans process four maps
+per batch, capped at 256 maps. Refresh requests are debounced, missing metadata
+requests are throttled, and delayed rewards show a loading placeholder.
+
+Saved filters use the active profile scope. Search, page and open/closed state
+last for the session. Escape closes the browser. Closing reduces its requested
+scan area to the local zone. Quest events refresh data and a 30-second fallback
+poll updates it; browser countdowns refresh every five seconds while open.
+
+Both views use the same controls:
+
+| Input | Action |
+|---|---|
+| Left-click | Track and select/super-track the quest. |
+| Shift-left-click | Toggle native tracking. |
+| Right-click | Open quest details or its map. |
+| Shift-right-click | Set and super-track a native waypoint when coordinates/map support it. |
+
+Tracking, map and waypoint actions are unavailable during combat; objective data
+can still update. Expired quests disappear from the views without removing a
+native watch automatically. Neither module changes another addon's enabled state.
 
 ## Phase 0.3: layout modules
 
@@ -136,13 +203,14 @@ variable and is written by WoW through its normal save process.
 ## Status and validation
 
 Implemented: core/profile foundation, settings, launcher, viewport panels, optional
-world-view resizing, minimap layout/widgets/zoom and the button drawer.
+world-view resizing, minimap layout/widgets/zoom, button drawer, quest objective
+tracker and world-quest browser with shared native tracking/map actions.
 
-Not yet implemented: objective tracker, world-quest browser, fishing controls,
-messenger, spell announcements and larger convenience
-modules. Existing addon settings and enabled states have not been changed.
+Not yet implemented: broader non-quest tracker categories, fishing controls,
+messenger, spell announcements and larger convenience modules. Existing addon
+settings and enabled states have not been changed.
 
-**41 Lua 5.1 checks pass.** They cover data and mocked API behavior, not actual
+**66 Lua 5.1 checks pass.** They cover data and mocked API behavior, not actual
 rendering, protected actions, taint or live client restrictions. Follow the
 [in-game checklist](Docs/VALIDATION.md) before treating the build as validated.
 

@@ -13,7 +13,9 @@ slash commands require globals; modules use the namespace.
 5. Core/Modules.lua defines registration, dependency order and lifecycle helpers.
 6. Core/Layout.lua supplies shared bounds, geometry snapshots, suspension,
    compatibility checks and deferred restoration.
-7. Modules register before PLAYER_LOGIN; Options registers the settings entry.
+7. Core/Quests.lua owns quest records/events/scans. QuestActions.lua and
+   QuestViews.lua add actions and projections; QuestUI.lua supplies owned widgets.
+8. Modules register before PLAYER_LOGIN; Options registers the settings entry.
 
 ADDON_LOADED initializes saved data. PLAYER_LOGIN, or a later
 PLAYER_ENTERING_WORLD if identity is unavailable, resolves the player context.
@@ -24,6 +26,13 @@ Profile application stops old modules in reverse dependency order, resolves the
 new effective configuration, and starts enabled modules in dependency order.
 Each enabled module receives a copied `module.config`. This makes teardown use
 the configuration the module actually started with.
+
+An enabled module may implement `OnOptionsChanged(previousOptions)` to apply a
+validated option patch without stopping other modules. `ApplyModuleOptions(id)`
+resolves the profile, replaces that module's config snapshot, and calls the hook
+under the reentrancy guard. Failure stops the module through normal error
+cleanup. Tracker and worldQuests use this path. Modules without the hook, enable
+switches, scope/profile changes, resets and imports use full profile application.
 
 ## Register a module
 
@@ -155,7 +164,7 @@ modules; known module options are validated before storage.
 `NemUI.Layout` supplies a script-free content anchor, frame geometry snapshots,
 normalized placement and a restoration queue. Active layout modules register
 through `Activate(id)`/`Deactivate(id)`. Event handlers refresh viewport before
-minimap before drawer, so each layer uses the current bounds.
+minimap before drawer, then tracker and worldQuests, so each layer uses current bounds.
 
 - `Capture(frame)` retains raw frame references and all five anchor arguments,
   including nil parent references. Never deep-copy these frame snapshots.
@@ -191,6 +200,57 @@ they never enforce layout while modules are inactive. UIParent hooks remain
 registered for the session because HookScript does not have a native unhook API.
 There are no continuous position-enforcement or size-change hooks on native frames.
 
+## Shared quest data, actions and views
+
+`NemUI.Quests:Acquire(owner, callback, maps)` registers an enabled consumer.
+`callback(owner)` receives refresh notifications; `maps()` returns requested map
+IDs. `Release(owner)` removes it. The first consumer starts one event listener
+and 30-second fallback poll; the last release unregisters events, cancels timers
+and clears records/requests/tombstones. Timer generations reject stale work.
+
+Quest data uses the native regular and world-quest watch lists as its tracking
+authority. Records combine accepted quests, watched quests and world-quest POIs,
+deduplicated by quest ID. Quest/reward notifications debounce for 0.15 seconds;
+scans process four maps per batch with a 0.05-second yield and a 256-map cap.
+Refreshes arriving mid-scan schedule another pass. Missing data requests are
+throttled to one per quest/kind per ten seconds. Completion tombstones suppress
+stale POIs for 60 seconds; accepting a repeatable quest clears its tombstone.
+
+The model normalizes objective text/booleans/numbers before arithmetic or display.
+Unavailable or restricted values use placeholders. The mock can exercise these
+branches, but cannot simulate the client's actual secret-value enforcement.
+Distance is squared and only used when the API reports the same continent.
+Expiration is a monotonic GetTime deadline, not a persisted wall-clock time.
+
+`TrackerRows(options, collapsed)` and `WorldRows(options, search)` are projections
+of the same records. Sorts use a quest-ID tie-breaker. Search is literal text;
+reward sorting compares amounts within the same type/ID, not economic values
+between currencies/items. World filters and layout save through Profiles. Search,
+page, collapsed groups and open/closed state are session state. No quest records,
+native watch list or reward cache is serialized into NemUIDB.
+
+`Select`, `ToggleWatch`, `OpenMap` and `SetWaypoint` validate the current record
+and reject actions in combat or on expired/completed entries. Selection adds a
+native watch before super-tracking; a failed watch does not replace selection.
+Untracking clears selection only for that same quest. Map actions lazy-load the
+world map where necessary; waypoints require exposed coordinates and map support.
+Expired view rows do not automatically mutate the native watch list.
+
+Quest windows are owned, unprotected frames. They use the shared layout service
+and defer geometry updates in combat. The browser shows at most 20 rows per page
+and scales its toolbar on narrow layouts. Tracker mouseover fading uses an owned
+OnUpdate throttled to 0.1 seconds only while fading is enabled; cleanup removes it.
+Browser countdown rendering uses a module-owned five-second timer while open.
+Map hooks are passive and guarded by module state and map scope.
+
+The tracker leaves Blizzard's ObjectiveTrackerFrame visible by default. Optional
+whole-frame suppression snapshots explicit visibility, observes later show/hide
+requests through guarded hooks, and restores in instances, during suspension or
+on teardown. Combat restoration uses Layout's queue. Known tracker managers block
+suppression. This is not a replacement for native achievements, scenario/Delve/
+Mythic+ modules or secure quest-item buttons. Do not disable those workflows by
+default or claim they have been implemented.
+
 ## Run development checks
 
 Install the development-only `lupa` package, then run from the addon repository:
@@ -207,11 +267,15 @@ python Tests/run.py --runtime-path C:/path/to/dev-tools
 ```
 
 The harness explicitly uses `lupa.lua51`. It loads actual runtime files from the
-manifest and exercises them with the API mock in Tests/WoWMock.lua. No test file
+manifest and exercises them with Tests/WoWMock.lua and Tests/QuestMock.lua. No test file
 is loaded by WoW. The checks cover lifecycle/error cleanup, dependency handling,
 inheritance/isolation, import validation, simulated reloads, settings actions,
 combat deferral, startup during combat, absent specializations, viewport geometry,
-minimap metadata/zoom/restoration and conservative button collection.
+minimap metadata/zoom/restoration and conservative button collection. Quest checks
+cover watch/selection consistency, filters/sorting/pagination, delayed metadata,
+expiration, bounded scans, subscriber cleanup, map/waypoint guards, profile scopes,
+read-only combat data, settings actions and native tracker restoration. There are
+66 passing checks in phase 0.4.
 
 The mock does not prove actual frame rendering, protected-action behavior,
 Blizzard template availability or compatibility with other addons. Those require
@@ -225,3 +289,8 @@ the [live checklist](VALIDATION.md).
 - [Edit box API](https://warcraft.wiki.gg/wiki/UIOBJECT_EditBox)
 - [WorldFrame behavior and anchor restrictions](https://warcraft.wiki.gg/wiki/UIOBJECT_WorldFrame)
 - [Native minimap structure](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_Minimap/Mainline/Minimap.xml)
+- [Quest-log entry data](https://warcraft.wiki.gg/wiki/API_C_QuestLog.GetInfo)
+- [World-quest map data](https://warcraft.wiki.gg/wiki/API_C_TaskQuest.GetQuestsOnMap)
+- [Quest reward currencies](https://warcraft.wiki.gg/wiki/API_C_QuestLog.GetQuestRewardCurrencies)
+- [Map hierarchy](https://warcraft.wiki.gg/wiki/API_C_Map.GetMapChildrenInfo)
+- [Native quest details](https://warcraft.wiki.gg/wiki/API_QuestMapFrame_OpenToQuestDetails)
