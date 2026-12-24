@@ -19,7 +19,13 @@ NemUI.Modules:Register("launcher", {
         local radians = math.rad(angle)
         local radius = math.max(Minimap:GetWidth(), Minimap:GetHeight()) / 2 + 7
         self.button:ClearAllPoints()
-        self.button:SetPoint("CENTER", Minimap, "CENTER", math.cos(radians) * radius, math.sin(radians) * radius)
+        local x, y = math.cos(radians), math.sin(radians)
+        local shape = GetMinimapShape and GetMinimapShape() or "ROUND"
+        if shape == "SQUARE" then
+            local stretch = math.max(math.abs(x), math.abs(y))
+            x, y = x / stretch, y / stretch
+        end
+        self.button:SetPoint("CENTER", Minimap, "CENTER", x * radius, y * radius)
     end,
 
     OnInitialize = function(self)

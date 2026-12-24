@@ -432,6 +432,104 @@ class CoreChecks(unittest.TestCase):
             assert(#NemUI.errors == 0)
         ''')
 
+    def test_minimap_shape_geometry_and_native_restoration(self):
+        self.login()
+        self.run_lua('''
+            local originalWheel=function() end
+            Minimap:SetScript("OnMouseWheel",originalWheel)
+            MinimapCluster:SetScale(1.2)
+            assert(NemUI.Profiles:SetModuleOptions("minimap",{shape="SQUARE",size=240}))
+            assert(NemUI.Profiles:SetModuleEnabled("minimap",true))
+            local m=NemUI.Modules.registry.minimap
+            assert(m.enabled and GetMinimapShape() == "SQUARE")
+            assert(Minimap:GetWidth() * Minimap:GetEffectiveScale() == 240)
+            assert(MinimapCompassTexture:GetAlpha() == 0 and m.borderFrame:IsShown())
+            assert(NemUI.Profiles:SetModuleEnabled("minimap",false))
+            assert(MinimapCluster:GetScale() == 1.2 and GetMinimapShape == nil)
+            local point, relative=MinimapCluster:GetPoint(1)
+            assert(point == "TOPRIGHT" and relative == UIParent)
+            assert(Minimap:GetScript("OnMouseWheel") == originalWheel and Minimap:IsMouseWheelEnabled())
+            assert(Minimap.mask == "Textures/MinimapMask" and MinimapCompassTexture:GetAlpha() == 1)
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_minimap_missing_coordinates_and_instance_widgets(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleEnabled("minimap",true))
+            local m=NemUI.Modules.registry.minimap
+            assert(m.line1:GetText():find("42.0, 63.0",1,true))
+            assert(m.line2:GetText():find("120 FPS",1,true))
+            Test.noMap=true; m:RefreshWidgets(); assert(m.line1:GetText():find("Coords --",1,true))
+            Test.noMap=false; Test.noPosition=true; m:RefreshWidgets()
+            assert(m.line1:GetText():find("Coords --",1,true))
+            Test.instanceType="party"; Test.keyLevel=12; m:RefreshWidgets()
+            assert(m.line3:GetText() == "Mythic  M+12")
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_minimap_wheel_zoom_auto_reset_and_disabled_wheel_restore(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleEnabled("minimap",true))
+            local m=NemUI.Modules.registry.minimap
+            Minimap:GetScript("OnMouseWheel")(Minimap,1); assert(Minimap:GetZoom() == 1)
+            local first=m.zoomTimer
+            Minimap:GetScript("OnMouseWheel")(Minimap,1); assert(first.cancelled and Minimap:GetZoom() == 2)
+            Test.combat=true; m.zoomTimer.callback(); assert(Minimap:GetZoom() == 2)
+            Test.combat=false; Test:Fire("PLAYER_REGEN_ENABLED"); assert(Minimap:GetZoom() == 0)
+            assert(NemUI.Profiles:SetModuleOption("minimap","wheelZoom",false))
+            assert(not Minimap:IsMouseWheelEnabled())
+            assert(NemUI.Profiles:SetModuleEnabled("minimap",false))
+            assert(Minimap:IsMouseWheelEnabled() and #NemUI.errors == 0)
+        ''')
+
+    def test_minimap_edit_mode_resume_uses_new_native_baseline(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleEnabled("minimap",true))
+            Test.editMode=true; EventRegistry:TriggerEvent("EditMode.Enter")
+            assert(GetMinimapShape == nil and not NemUI.Modules.registry.minimap.holder:IsShown())
+            MinimapCluster:ClearAllPoints(); MinimapCluster:SetPoint("TOPLEFT",UIParent,"TOPLEFT",50,-50)
+            Test.editMode=false; EventRegistry:TriggerEvent("EditMode.Exit")
+            assert(NemUI.Modules.registry.minimap.holder:IsShown())
+            assert(NemUI.Profiles:SetModuleEnabled("minimap",false))
+            local point, relative, _, x, y=MinimapCluster:GetPoint(1)
+            assert(point == "TOPLEFT" and relative == UIParent and x == 50 and y == -50)
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_minimap_external_mask_and_conflict_are_respected(self):
+        self.login()
+        self.run_lua('''
+            GetMinimapShape=function() return "ROUND" end
+            assert(NemUI.Profiles:SetModuleEnabled("minimap",true))
+            assert(NemUI.Modules.registry.minimap.status == "blocked")
+            Minimap:SetMaskTexture("observed-custom-mask")
+            assert(NemUI.Profiles:SetModuleOption("minimap","shape","SQUARE"))
+            assert(NemUI.Modules.registry.minimap.enabled)
+            assert(NemUI.Profiles:SetModuleEnabled("minimap",false))
+            assert(Minimap.mask == "observed-custom-mask" and GetMinimapShape() == "ROUND")
+            Test.loadedAddons.HorizonSuite=true
+            assert(NemUI.Profiles:SetModuleEnabled("minimap",true))
+            assert(NemUI.Modules.registry.minimap.status == "blocked" and #NemUI.errors == 0)
+        ''')
+
+    def test_minimap_respects_panel_bounds_and_launcher_square_position(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleEnabled("viewport",true))
+            assert(NemUI.Profiles:SetModuleOption("minimap","shape","SQUARE"))
+            assert(NemUI.Profiles:SetModuleEnabled("minimap",true))
+            local holder=NemUI.Modules.registry.minimap.holder
+            local _, relative=holder:GetPoint(1); assert(relative == NemUI.Layout.anchor)
+            local _,_,_,x,y=NemUI.Modules.registry.launcher.button:GetPoint(1)
+            assert(math.abs(x-y) < 0.001 and math.abs(x) > 80)
+            assert(NemUI.Profiles:SetModuleOption("minimap","respectPanels",false))
+            local _, full=holder:GetPoint(1); assert(full == UIParent)
+            assert(#NemUI.errors == 0)
+        ''')
+
 
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0], *remaining], verbosity=2)

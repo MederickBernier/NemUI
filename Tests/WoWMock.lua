@@ -124,6 +124,12 @@ function Frame:SetTexture(asset)
     return asset ~= "missing-texture"
 end
 function Frame:SetVertexColor(...) self.vertexColor = {...} end
+function Frame:SetMaskTexture(asset) self.mask = asset end
+function Frame:EnableMouseWheel(value) self.mouseWheel = value end
+function Frame:IsMouseWheelEnabled() return self.mouseWheel == true end
+function Frame:GetZoom() return self.zoom or 0 end
+function Frame:SetZoom(value) self.zoom = value end
+function Frame:GetZoomLevels() return 6 end
 function Frame:Click(button)
     if not self:IsEnabled() then return end
     if self.kind == "CheckButton" then self.checked = not self.checked end
@@ -141,8 +147,25 @@ function CreateFrame(kind, name, parent, template)
 end
 UIParent = CreateFrame("Frame", "UIParent")
 UIParent:SetSize(1920, 1080)
-Minimap = CreateFrame("Frame", "Minimap", UIParent)
+MinimapCluster = CreateFrame("Frame", "MinimapCluster", UIParent)
+MinimapCluster:SetSize(256, 256)
+MinimapCluster:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", 0, 0)
+MinimapCluster.MinimapContainer = CreateFrame("Frame", nil, MinimapCluster)
+Minimap = CreateFrame("Frame", "Minimap", MinimapCluster.MinimapContainer)
 Minimap:SetSize(160, 160)
+Minimap:SetMaskTexture("Textures/MinimapMask")
+Minimap:EnableMouseWheel(true)
+MinimapCompassTexture = Minimap:CreateTexture("MinimapCompassTexture", "OVERLAY")
+MinimapCompassTextureUnderlay = Minimap:CreateTexture("MinimapCompassTextureUnderlay", "OVERLAY")
+MinimapCluster.ZoneTextButton = CreateFrame("Button", nil, MinimapCluster)
+function hooksecurefunc(object, method, callback)
+    local original = object[method]
+    object[method] = function(self, ...)
+        local result = original(self, ...)
+        callback(self, ...)
+        return result
+    end
+end
 WorldFrame = CreateFrame("Frame", "WorldFrame")
 WorldFrame:SetSize(1920, 1080)
 WorldFrame:SetPoint("TOPLEFT", nil, "TOPLEFT", 0, 0)
@@ -160,6 +183,16 @@ function EventRegistry:TriggerEvent(event, ...)
     for owner, callback in pairs(self.callbacks[event] or {}) do callback(owner, ...) end
 end
 C_AddOns = {IsAddOnLoaded = function(name) return Test.loadedAddons[name] == true end}
+C_Map = {
+    GetBestMapForUnit = function() if not Test.noMap then return 100 end end,
+    GetPlayerMapPosition = function() if not Test.noPosition then return {GetXY = function() return 0.42, 0.63 end} end end,
+}
+function date() return "12:34" end
+function GetGameTime() return 14, 45 end
+function GetFramerate() return 120 end
+function GetNetStats() return 0, 0, 10, 30 end
+function GetInstanceInfo() return "Example dungeon", Test.instanceType or "none", 8, "Mythic" end
+C_ChallengeMode = {GetActiveKeystoneInfo = function() return Test.keyLevel or 0 end}
 GameTooltip = {
     SetOwner = function(self, owner) self.owner = owner end,
     IsOwned = function(self, owner) return self.owner == owner end,

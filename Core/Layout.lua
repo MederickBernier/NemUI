@@ -145,3 +145,21 @@ function Layout:ReadPosition(frame, respectPanels)
     local y = (frame:GetBottom() - bottom) / math.max(1, height - frame:GetHeight())
     return math.max(0, math.min(1, x)), math.max(0, math.min(1, y))
 end
+
+function Layout:SetMask(asset)
+    self.settingMask = true
+    local ok, err = pcall(Minimap.SetMaskTexture, Minimap, asset)
+    self.settingMask = false
+    if not ok then error(err) end
+end
+
+-- The minimap has no documented mask getter. Observe later external mask writes
+-- so takeover/cleanup can retain the actual asset rather than guess a custom one.
+if hooksecurefunc and Minimap then
+    hooksecurefunc(Minimap, "SetMaskTexture", function(_, asset)
+        if not Layout.settingMask then
+            Layout.externalMask = asset
+            Layout.maskRevision = (Layout.maskRevision or 0) + 1
+        end
+    end)
+end

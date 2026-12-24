@@ -11,5 +11,6 @@ Core/Profiles.lua
 Core/Modules.lua
 Core/Layout.lua
 Modules/Viewport.lua
+Modules/Minimap.lua
 Modules/Launcher.lua
 Options/Window.lua
