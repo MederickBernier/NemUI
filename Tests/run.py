@@ -28,6 +28,7 @@ class CoreChecks(unittest.TestCase):
         self.lua.execute((ROOT / 'Tests/QuestMock.lua').read_text(encoding='utf-8'))
         self.lua.execute((ROOT / 'Tests/ToolsMock.lua').read_text(encoding='utf-8'))
         self.lua.execute((ROOT / 'Tests/MessengerMock.lua').read_text(encoding='utf-8'))
+        self.lua.execute((ROOT / 'Tests/AnnouncementMock.lua').read_text(encoding='utf-8'))
         self.ns = self.lua.table()
         self.lua.globals().NemUI = self.ns
         self.load = self.lua.eval('function(source, name, namespace) local f = assert(loadstring(source, "@" .. name)); return f("NemUI", namespace) end')
@@ -1895,6 +1896,50 @@ class MessengerChecks(unittest.TestCase):
             assert(f.status == "error" and not f.enabled and not f.window:IsShown())
             assert(#NemUI.errors == 1)
             for _,message in ipairs(Test.errors) do assert(not message:find("PRIVATE_INTERFACE_SENTINEL",1,true)) end
+        ''')
+
+
+class AnnouncementChecks(unittest.TestCase):
+    setUp = CoreChecks.setUp
+    run_lua = CoreChecks.run_lua
+    login = CoreChecks.login
+
+    def test_catalogue_class_spellbook_and_verified_effect_capabilities(self):
+        self.login()
+        self.run_lua('''
+            local a=NemUI.Announcements
+            local options=a:DefaultSpell(a.byID[6552])
+            assert(a:Capability(6552,options))
+            assert(not a:Capability(20484,a:DefaultSpell(a.byID[20484])))
+            Test.class="DRUID"; assert(a:Capability(20484,a:DefaultSpell(a.byID[20484])))
+            options.stage="effect"; assert(not a:Capability(20484,options))
+            Test.announcementKnown[20484]=false; options.stage="start"; assert(not a:Capability(20484,options))
+            Test.class="PRIEST"; assert(a:Capability(2006,a:DefaultSpell(a.byID[2006])))
+            assert(#Test.whisperSends == 0 and #NemUI.errors == 0)
+        ''')
+
+    def test_template_expansion_is_literal_bounded_and_rejects_missing_data(self):
+        self.login()
+        self.run_lua('''
+            local a=NemUI.Announcements
+            local values={spell="Pummel",spellID="6552",player="Neiwa",stage="Cast succeeded",target="100% fixture"}
+            assert(a:Render("{stage}: {spell} / {target}",values) == "Cast succeeded: Pummel / 100% fixture")
+            assert(not a:ValidateTemplate("Interrupted {enemySpell}"))
+            assert(not a:ValidateTemplate("bad {spell"))
+            assert(not a:ValidateTemplate("raw |Hspell:123|hlink|h"))
+            assert(not a:Render("{link}",values))
+            values.spell=string.rep("x",255); assert(not a:Render("Long {spell}",values))
+            assert(a:DefaultSpell(a.byID[6552]).enabled == false)
+        ''')
+
+    def test_secret_metadata_and_missing_spellbook_api_are_unavailable(self):
+        self.login()
+        self.run_lua('''
+            local hidden={}; issecretvalue=function(value) return value == hidden end
+            Test.announcementNames[355]=hidden
+            assert(not NemUI.Announcements:Metadata(355))
+            Test.announcementNames[355]="Taunt"; C_SpellBook.IsSpellKnown=nil
+            assert(not NemUI.Announcements:Metadata(355) and #NemUI.errors == 0)
         ''')
 
 
