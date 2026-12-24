@@ -110,6 +110,7 @@ function m:RenderStats()
 end
 
 function m:GearTooltip(row)
+    if not self.enabled or not self.window:IsVisible() then return end
     local current=C:ItemLink(C:Call(GetInventoryItemLink,"player",row.slot)[1])
     if not row.link or current ~= row.link then self:RequestRefresh(); return end
     if GameTooltip and GameTooltip.SetInventoryItem then
@@ -261,6 +262,7 @@ function m:CreateWindow()
         row.label:ClearAllPoints(); row.label:SetPoint("TOPLEFT",8,-3)
         row.detail=label(row,"",8,-20,440)
         row:SetScript("OnClick",function(_,mouseButton)
+            if not self.enabled then return end
             self:Guard(function()
                 self:SelectSlot(entry[1])
                 local current=C:ItemLink(C:Call(GetInventoryItemLink,"player",entry[1])[1])

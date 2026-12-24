@@ -2087,8 +2087,12 @@ class CharacterChecks(unittest.TestCase):
             row:GetScript("OnEnter")(row); assert(GameTooltip.inventoryItem[2] == 1)
             Test.modifiedClick=true; row:Click(); assert(Test.linkOpened == Test.items[1001].link)
             Test.gear[1]=1003; Test.linkOpened=nil; row:Click(); assert(not Test.linkOpened)
+            Test:Fire("PLAYER_EQUIPMENT_CHANGED",1,true); assert(not GameTooltip.shown)
             Test.cursorLink=Test.items[1002].link; Test.cursorItem=true
             m.compareInput:GetScript("OnReceiveDrag")(); assert(m.compareInput:GetText() == Test.items[1002].link and not Test.cursorItem)
+            assert(NemUI.Profiles:SetModuleEnabled("character",false))
+            Test.linkOpened=nil; row:Click(); row:GetScript("OnEnter")(row)
+            assert(not Test.linkOpened and not GameTooltip.shown)
             assert(#Test.equippedSets == 0 and #NemUI.errors == 0)
         ''')
 

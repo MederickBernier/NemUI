@@ -76,6 +76,8 @@ NemUI.Modules:Register("character",{
         end
         if event == "PLAYER_ENTERING_WORLD" then self.requests={}; self.requestOrder={} end
         self.dirty=true
+        if self.tooltipOwner and GameTooltip and GameTooltip:IsOwned(self.tooltipOwner) then GameTooltip:Hide() end
+        self.tooltipOwner=nil
         if self.snapshot then
             self.snapshot=nil
             if self.Render then self:Render() end
