@@ -380,6 +380,73 @@ is stripped for rendering. The UI does not change the stored/captured body.
 Callbacks, UI events and render paths use the redacting Guard. Options/Messenger.lua
 owns layout, privacy, notification behavior and reviewed whole-character clearing.
 
+## Spell announcement capabilities and event policy
+
+Core/Announcements.lua defines 34 warrior/druid/priest catalogue entries, fallback
+rule defaults, strict template expansion and capability checks. A rule's sparse
+settings live under `modules.announcements.options.spells[spellIDString]`; nothing
+about observed casts is saved. The module and every rule start disabled. The
+default destination is LOCAL. Supported templates use {spell}, {link}, {target},
+{player}, {stage} and {spellID}, reject raw markup/control characters and unknown
+tokens, and suppress missing substitutions or output over 255 bytes. Native spell
+links enter through the link value rather than user-supplied raw markup.
+
+Metadata uses C_Spell/C_SpellBook with pcall/plain-value checks. Unknown/failed or
+restricted knowledge is unavailable, not inferred as false. Another class,
+unlearned spells and unsupported verified effects cannot enter the runtime index.
+Official spell overrides are indexed deterministically; an explicitly configured
+actual spell ID takes priority over an alias. Output names/IDs refer to the
+available observed variant. Up to 64 configured IDs are supported, including
+currently learned custom IDs. Passive/instant/channel behavior still depends on
+the actual events emitted by the client; knowledge alone proves no event coverage.
+
+Modules/Announcements.lua observes player-only SENT, START, SUCCEEDED,
+CHANNEL_START and failed/interrupted cast events. The stage labels describe those
+events exactly. INTERRUPTED means the player's cast was interrupted. SUCCEEDED
+does not prove a hit, dispel, reflected spell, interrupt outcome or accepted
+resurrection. The effect stage is deliberately unavailable; no combat-log or
+other inferred-outcome adapter is registered.
+
+SENT records an accessible intended target by plain cast GUID and configured
+spell identity. Correlation is valid for at most 30 seconds and bounded to 32
+target entries. Missing/secret GUIDs cannot correlate a target; missing/secret
+names cannot substitute {target}. The current target is never queried as a
+fallback. Failed casts invalidate their correlation and suppress later matching
+completion; cancellation/duplicate tracking is bounded to 128 entries. Repeated
+guideless events have short-window suppression in addition to the global and
+spell intervals. Old data is dropped on context/settings/restriction transitions.
+
+Chat lockdown, optional C_Secrets spell-cast gating, plain payload checks and
+pending profile changes gate event processing before output. ADDON_RESTRICTION_
+STATE_CHANGED handles activating states before the native gate becomes active.
+Restricted events/targets are discarded, not buffered or replayed. No castbar-ID
+or alternative-unit inference is used to recover inaccessible information.
+
+Route selection uses validated instance/group booleans. Unknown group data
+suppresses output instead of assuming solo. Scope/map/PvP opt-outs mute output
+before fallback. AUTO prefers instance group, home raid, home party, then local.
+Explicit home-party/raid and instance-group routes require the corresponding
+group. The only network routes are PARTY, RAID and INSTANCE_CHAT; hardware-event
+SAY/YELL/custom channels, whispers, guild and addon-message routes are absent.
+
+API group sends use pcall, discard exception text, and report submission rather
+than delivery. An unavailable/rejected route may fall back to clearly labeled
+local output when configured. Restrictions never trigger local replay. There is
+no send queue, retry or timer-driven output. The 1–30-second global interval and
+1–120-second per-spell interval drop excess announcements; defaults are 1.5/5.
+Counters and fixed status text are the only diagnostic data. Actual local
+announcements intentionally display their rendered message; error diagnostics
+never receive target/GUID/template payloads. Unexpected handler failures stop
+the module through a redacting Guard.
+
+Options/Announcements.lua has routing/context, spell editor and capability tabs.
+The editor keeps a form separate from its last saved rule, then saves all fields
+atomically in the current profile scope. Scope/reset changes refresh the form
+before shared checkbox/stepper refresh. Local preview uses explicit sample values
+and a no-cast-observed prefix, never the network output path. Restore defaults is
+also a form edit until saved. Live status refresh is debounced while the page is
+visible. No automated development check sends a real announcement.
+
 ## Run development checks
 
 Install the development-only `lupa` package, then run from the addon repository:
@@ -397,7 +464,7 @@ python Tests/run.py --runtime-path C:/path/to/dev-tools
 
 The harness explicitly uses `lupa.lua51`. It loads actual runtime files from the
 manifest and exercises them with Tests/WoWMock.lua, Tests/QuestMock.lua and
-Tests/ToolsMock.lua and Tests/MessengerMock.lua. No test file
+Tests/ToolsMock.lua, Tests/MessengerMock.lua and Tests/AnnouncementMock.lua. No test file
 is loaded by WoW. The checks cover lifecycle/error cleanup, dependency handling,
 inheritance/isolation, import validation, simulated reloads, settings actions,
 combat deferral, startup during combat, absent specializations, viewport geometry,
@@ -405,7 +472,7 @@ minimap metadata/zoom/restoration and conservative button collection. Quest chec
 cover watch/selection consistency, filters/sorting/pagination, delayed metadata,
 expiration, bounded scans, subscriber cleanup, map/waypoint guards, profile scopes,
 read-only combat data, settings actions and native tracker restoration. There are
-120 passing checks in phase 0.6, including tool profile scopes/exports, secure
+141 passing checks in phase 0.7, including tool profile scopes/exports, secure
 handler snippets, manual cast/double-click behavior, channel/key/CVar restoration,
 delayed vendor transactions, exclusions, acceptance/loot guards and native cell reuse.
 Messenger checks cover bounded storage/retention, character separation, profile
@@ -414,6 +481,12 @@ send failure/redaction, no automatic retries, restricted/secret/ignored/censored
 events, native composer opening, unread/scroll/focus behavior, layout/combat,
 reviewed clearing and partial initialization cleanup. All sends are mocked; no
 test calls the user's live game chat or messages another person.
+Announcement checks cover catalogue/capability, strict expansion, stage meaning,
+matching intended targets, cancellation/expiry, class/spec knowledge and aliases,
+channel/context policy, deduplication/rate limits, restriction discard/resumption,
+secret/unknown fields, bounded caches, redacted API/handler failures, profile
+scopes/exports, atomic forms, local preview, custom spell defaults and cleanup.
+Every public-channel call is intercepted by the Lua mock.
 
 The mock does not prove actual frame rendering, protected-action behavior,
 Blizzard template availability or compatibility with other addons. Those require
@@ -442,3 +515,7 @@ the [live checklist](VALIDATION.md).
 - [Current chat APIs and whisper event fields](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_APIDocumentationGenerated/ChatInfoDocumentation.lua)
 - [Current Battle.net APIs and stable account metadata](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_APIDocumentationGenerated/BattleNetDocumentation.lua)
 - [Native tell composer utilities](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_ChatFrameBase/Shared/ChatFrameUtil.lua)
+- [Native unit spellcast event fields](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_APIDocumentationGenerated/UnitDocumentation.lua)
+- [Current spell metadata and override APIs](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_APIDocumentationGenerated/SpellDocumentation.lua)
+- [Chat channel and hardware-event requirements](https://warcraft.wiki.gg/wiki/API_C_ChatInfo.SendChatMessage)
+- [Addon restriction state transitions](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_APIDocumentationGenerated/RestrictedActionsDocumentation.lua)

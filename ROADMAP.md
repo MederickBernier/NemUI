@@ -6,7 +6,7 @@ NemUI brings the selected features of HorizonSuite, SunnArt, WorldQuestsList,
 BetterFishing, WhisperMessenger and RSA into one coordinated addon. It is named
 for **N**eiwa, **E**lunarÿa and **M**aranzya.
 
-## Current build: 0.6.0-dev
+## Current build: 0.7.0-dev
 
 - [x] Create the NemUI addon folder and Retail manifest.
 - [x] Add a Lua entry point and private addon namespace for future modules.
@@ -30,19 +30,23 @@ for **N**eiwa, **E**lunarÿa and **M**aranzya.
 - [x] Add opt-in per-character history/draft storage, retention and reviewed clearing outside profile exports.
 - [x] Add native-echo send tracking, redacted failures and restricted-chat fallback without suppression/retries.
 - [x] Add Messenger settings and /nemui messages / messenger commands.
-- [x] Execute 120 Lua 5.1 behavioral checks, including simulated reloads and mocked whisper transport.
+- [x] Add warrior/druid/priest spell catalogue, custom learned IDs, templates and capability checks.
+- [x] Add distinct player start/success/channel observations, target correlation and cancellation handling.
+- [x] Add local/group routing, context opt-outs, duplicate/rate suppression and restriction discard behavior.
+- [x] Add Announcements settings, local-only preview and /nemui announce / status controls.
+- [x] Execute 141 Lua 5.1 behavioral checks; public/whisper sends remain mocked.
 - [ ] Verify the current build loads and renders correctly in the actual game on all three characters.
 
-The core, profiles, settings, layout, quests, fishing, conveniences and messenger are implemented.
+The core, profiles, layout, quests, fishing, conveniences, messenger and cast announcements are implemented.
 New modules start disabled. Original addon profiles have not been imported.
-Spell announcements are not implemented yet. Broader non-quest
-tracker categories remain with Blizzard or existing addons.
+Verified interrupt/dispel/resurrection outcomes are not implemented. Broader
+non-quest tracker categories remain with Blizzard or existing addons.
 The manifest targets the local client's saved interface version, 120107.
 
-Phases 0.2 through 0.6 have implementation and automated coverage. In-game layout,
-quest, fishing, convenience and messaging acceptance remain pending, including secure input
-and actual WorldFrame resizing. RSA feasibility
-work remains separate follow-up work.
+Phases 0.2 through 0.7 have implementation and automated coverage. In-game layout,
+quest, fishing, convenience, messaging and announcement acceptance remain pending,
+including secure input, actual WorldFrame resizing and real spell/channel behavior.
+The current announcement capability boundary is documented; full RSA parity is not claimed.
 See [README.md](README.md), [development notes](Docs/DEVELOPMENT.md) and
 [validation checklist](Docs/VALIDATION.md).
 
@@ -77,12 +81,15 @@ See [README.md](README.md), [development notes](Docs/DEVELOPMENT.md) and
 | Core/Whispers.lua | Player/Battle.net identities, native event capture and manual send tracking. |
 | Modules/Messenger.lua / MessengerUI.lua | Redacted lifecycle, conversation window and unread notifications. |
 | Options/Messenger.lua | Messenger layout, history privacy and reviewed clearing. |
+| Core/Announcements.lua | Catalogue, safe templates and class/spellbook capability checks. |
+| Modules/Announcements.lua | Player cast observations, target correlation, routing and rate policy. |
+| Options/Announcements.lua | Scoped spell editor, local preview and capability/status controls. |
 | Tests/ | Lua 5.1 behavioral checks with an explicit WoW API mock. |
 | ROADMAP.md | Feature inventory, implementation phases and acceptance criteria. |
 
 For the first in-game check, restart WoW if it was already open when the folder
 was created, check NemUI in the AddOns list, log in and type `/nemui`. The expected
-response opens the settings window. `/nemui status` reports version 0.6.0-dev,
+response opens the settings window. `/nemui status` reports version 0.7.0-dev,
 active profile and module status. There is no automatic startup message.
 Reload and run `/nemui status` again;
 check for errors with the existing BugGrabber/BugSack tools.
@@ -112,7 +119,7 @@ are called out explicitly.
 ### Core, settings and profiles
 
 - [x] Central module registry with dependency ordering, enable/disable, error isolation and cleanup.
-- [x] Settings window with Overview, Modules, Profiles, Viewport, Minimap, Quests, Tools and Messenger pages.
+- [x] Settings window with Overview, Modules, Profiles, Viewport, Minimap, Quests, Tools, Messenger and Announcements pages.
 - [ ] Searchable settings as the number of options grows.
 - [x] Named base profiles with account, character and specialization scopes.
 - [x] Copy, export, import and reset profiles; reset individual modules by scope.
@@ -223,16 +230,16 @@ message contents.
 
 ### Announcements: RSA-style features
 
-- [ ] Early capability check for warrior, druid and priest spells and channels.
-- [ ] Per-spell enable switches, message templates and available substitutions.
-- [ ] Per-character/spec profiles and context preferences for solo, party and raid.
-- [ ] Channel selection, local-only output and duplicate/rate suppression.
-- [ ] Supported cast, utility and resurrection announcements.
+- [x] Class/spellbook and channel capability checks for warrior, druid and priest.
+- [x] Per-spell opt-ins, templates, substitutions, custom learned IDs and local-only preview.
+- [x] Account/character/spec rules and solo/party/raid/instance/PvP context gates.
+- [x] Local, automatic group, home party/raid and instance-group destinations; duplicate/rate suppression.
+- [x] Observable start/success/channel events for configured utility and resurrection casts.
 - [ ] Support interrupt, dispel and outcome details only when the game exposes
   the necessary non-restricted information.
-- [ ] Distinguish cast start, successful cast and verified effect on a target.
-- [ ] Clearly identify unavailable announcements and avoid stale output after
-  restrictions end.
+- [x] Distinguish cast start, cast success and channel start; explicitly mark verified effects unavailable.
+- [x] Report unavailable data/capabilities; discard restricted events and stale targets without replay.
+- [ ] Complete live acceptance for selected warrior/druid/priest spells, targets and channels.
 
 Announcements are compatibility-dependent. Do not declare full RSA parity until
 the selected spells, substitutions and channels have been checked in the current
@@ -276,7 +283,7 @@ after its stated behavior is implemented and the relevant game checks have passe
 | 0.4: Objectives and world quests | Shared quest model, quest tracker, world-quest browser, map actions and settings implemented; 66 checks pass overall. | Live selection/tracking stays consistent as zones, quest state and rewards change; native content/restoration is verified. |
 | 0.5: Fishing and conveniences | Fishing, vendor/quest/loot, acceptance, interface and reagent tools plus settings implemented; 90 checks pass overall. | Live secure input, transactions, exclusions, modifier behavior and restoration are verified before existing addons are retired. |
 | 0.6: Messenger | Conversation window, player/Battle.net transport, privacy/retention, drafts, notifications and settings implemented; 120 checks pass overall with mocked sends only. | Deliberate live send/receive, privacy/reload, links and restriction transitions pass; native handling remains intact. |
-| 0.7: Announcements | Templates, contexts and supported class-specific announcements. | Selected spells/channels work in actual supported contexts; unavailable cases are clearly identified. |
+| 0.7: Announcements | Catalogue, templates/editor, cast events, guarded group routing and capability display implemented; 141 checks pass overall with mocked sends. | Selected spells/targets/channels pass live checks; unsupported effects and restriction limits remain explicit. |
 | 0.8: Presentation | Notifications, optional tooltips/loot styling, polish and migration tooling. | A consistent visual system and repeatable imports work without overwriting original settings. |
 | 0.9: Character validation | Neiwa, Elunarÿa and Maranzya comparisons, compatibility checks and cleanup. | Required workflows match the agreed scope and no unresolved blocking errors remain. |
 | 1.0: First complete release | Package, instructions, notices and final acceptance. | Only features verified in game are described as supported; retired addon features have working replacements. |
