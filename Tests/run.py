@@ -1965,6 +1965,7 @@ class CharacterChecks(unittest.TestCase):
             assert(not m:EquipSelected()); Test.setLocked=false
             Test.combat=true; assert(not m:EquipSelected()); Test.combat=false
             NemUI.pendingApply=true; assert(not m:EquipSelected()); NemUI.pendingApply=false
+            Test.specID=72; assert(not m:EquipSelected()); Test.specID=71
             Test.sets[0].lost=1; m:RefreshData(); assert(m:SelectSet(m.snapshot.sets[2]))
             assert(not m:EquipSelected() and #Test.equippedSets == 0)
             Test.sets[0].lost=0; m:RefreshData(); assert(m:SelectSet(m.snapshot.sets[2]))

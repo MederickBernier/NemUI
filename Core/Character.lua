@@ -46,7 +46,8 @@ function C:Context()
     local spec=T:ID(index) and self:Call(api and api.GetSpecializationInfo,index) or {}
     local class=self:Call(UnitClass,"player")
     local primary=self:Number(spec[6])
-    return {class=self:Text(class[2]),role=self:Text(spec[5]),primary=(primary == 1 or primary == 2 or primary == 4) and primary or nil}
+    return {class=self:Text(class[2]),role=self:Text(spec[5]),specID=T:ID(spec[1]) and spec[1] or nil,
+        primary=(primary == 1 or primary == 2 or primary == 4) and primary or nil}
 end
 
 function C:Stats(options)

@@ -109,6 +109,8 @@ NemUI.Modules:Register("character",{
     EquipSelected=function(self)
         if not self.enabled or NemUI:IsInCombat() or NemUI.pendingApply or self.swapPending then return false,"Equipment actions are unavailable during combat, pending profiles or an equipment swap." end
         if not self.selectedSet or self.reviewProfile ~= NemUI.Profiles:GetSummary() or self.reviewSpec ~= NemUI.Profiles.context.specID then return false,"Review and select an equipment set first." end
+        local currentSpec=C:Context().specID
+        if not currentSpec or currentSpec ~= self.reviewSpec then return false,"Current specialization is changed or unavailable. Review the equipment set again after profiles update." end
         local api=C_EquipmentSet or {}
         if C:Call(api.CanUseEquipmentSets)[1] ~= true or C:Call(CursorHasItem)[1] ~= false then return false,"Equipment sets are unavailable, or cursor state is not empty." end
         if C:Call(api.EquipmentSetContainsLockedItems,self.selectedSet.id)[1] ~= false then return false,"Equipment set items are locked or unavailable." end
