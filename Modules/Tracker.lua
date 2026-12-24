@@ -36,6 +36,17 @@ NemUI.Modules:Register("tracker",{
         return true
     end,
 
+    UpdateFade=function(self)
+        self.window:SetAlpha(self:GetOptions().mouseover and 0.3 or 1)
+        self.fadeElapsed=0
+        self.window:SetScript("OnUpdate",self:GetOptions().mouseover and function(frame,elapsed)
+            self.fadeElapsed=self.fadeElapsed+elapsed
+            if self.fadeElapsed < 0.1 then return end
+            self.fadeElapsed=0
+            frame:SetAlpha(MouseIsOver(frame) and 1 or 0.3)
+        end or nil)
+    end,
+
     RestoreNative=function(self,snapshot)
         snapshot=snapshot or self.nativeSnapshot
         if not snapshot then return end
@@ -60,7 +71,7 @@ NemUI.Modules:Register("tracker",{
                     if self.enabled and not NemUI:IsInCombat() then self.nativeChange=true; frame:Hide(); self.nativeChange=false end
                 end)
                 frame:HookScript("OnHide",function()
-                    if self.nativeSnapshot and not self.nativeChange then self.nativeSnapshot.wanted=false end
+                    if self.nativeSnapshot and not self.nativeChange then self.nativeSnapshot.wanted=frame:IsShown() end
                 end)
             end
             self.nativeChange=true; frame:Hide(); self.nativeChange=false
@@ -108,14 +119,12 @@ NemUI.Modules:Register("tracker",{
             self.scroll:SetShown(not self.collapsed)
             self.collapse.label:SetText(self.collapsed and "+" or "-")
         end)
-        self.window:SetScript("OnEnter",function() self.window:SetAlpha(1) end)
-        self.window:SetScript("OnLeave",function() if self:GetOptions().mouseover then self.window:SetAlpha(0.3) end end)
     end,
 
     OnEnable=function(self)
         Layout:Activate("tracker")
         Quests:Acquire(self,function(module) module:Render() end,function() return Quests:MapsFor("zone") end)
-        self.window:SetAlpha(self:GetOptions().mouseover and 0.3 or 1)
+        self:UpdateFade()
         self:ApplyLayout()
         self:RegisterEvent("PLAYER_REGEN_DISABLED",function(module) module.window:SetShown(module:IsVisibleContext()) end)
         self:RegisterEvent("PLAYER_REGEN_ENABLED",function(module) module:Render() end)
@@ -124,7 +133,7 @@ NemUI.Modules:Register("tracker",{
     end,
 
     OnOptionsChanged=function(self)
-        self.window:SetAlpha(self:GetOptions().mouseover and 0.3 or 1)
+        self:UpdateFade()
         self:ApplyLayout()
         Quests:RequestRefresh()
     end,

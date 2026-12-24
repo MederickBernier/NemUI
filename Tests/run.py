@@ -1022,6 +1022,38 @@ class QuestChecks(unittest.TestCase):
             assert(NemUI.Quests.records[1001] and #NemUI.errors == 0)
         ''')
 
+    def test_tracker_fade_covers_child_rows_and_stops_after_disable(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleOptions("tracker",{mouseover=true}))
+            assert(NemUI.Profiles:SetModuleEnabled("tracker",true)); Test:Advance(0.3)
+            local tracker=NemUI.Modules.registry.tracker
+            local update=tracker.window:GetScript("OnUpdate")
+            assert(update and tracker.window:GetAlpha() == 0.3)
+            Test.mouseOver=tracker.window; update(tracker.window,0.11)
+            assert(tracker.window:GetAlpha() == 1)
+            Test.mouseOver=nil; update(tracker.window,0.11)
+            assert(tracker.window:GetAlpha() == 0.3)
+            assert(NemUI.Profiles:SetModuleEnabled("tracker",false))
+            assert(not tracker.window:GetScript("OnUpdate"))
+            assert(NemUI.Profiles:SetModuleEnabled("tracker",true))
+            assert(tracker.window:GetScript("OnUpdate") and #NemUI.errors == 0)
+        ''')
+
+    def test_unavailable_and_restricted_objective_values_use_placeholders(self):
+        self.login()
+        self.run_lua('''
+            local restricted={}
+            issecretvalue=function(value) return value == restricted end
+            Test.quests[1001].objectives={{text=restricted,numFulfilled=restricted,numRequired=restricted,finished=restricted}}
+            assert(NemUI.Profiles:SetModuleEnabled("tracker",true)); Test:Advance(0.3)
+            local record=NemUI.Quests.records[1001]
+            assert(record.objectives[1].text == "Objective data unavailable")
+            assert(record.progress == nil and not record.objectives[1].finished)
+            assert(not NemUI.Quests:Number(0/0) and not NemUI.Quests:Number(math.huge))
+            assert(#NemUI.errors == 0)
+        ''')
+
 
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0], *remaining], verbosity=2)

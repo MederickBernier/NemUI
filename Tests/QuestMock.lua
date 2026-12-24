@@ -1,5 +1,6 @@
 Test.now=0
 function GetTime() return Test.now end
+function MouseIsOver(frame) return Test.mouseOver == frame end
 function Test:Advance(seconds)
     local finish=self.now+seconds
     local callbacks=0
