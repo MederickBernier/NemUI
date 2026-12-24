@@ -42,7 +42,7 @@ class CoreChecks(unittest.TestCase):
     def test_manifest_and_startup_order(self):
         self.run_lua('assert(not NemUI.initialized); Test:Fire("ADDON_LOADED", "OtherAddon"); assert(NemUIDB == nil)')
         self.login()
-        self.run_lua('assert(NemUI.ready); assert(NemUIDB.schemaVersion == 2); assert(NemUI.profile.general.accent == "violet")')
+        self.run_lua('assert(NemUI.ready); assert(NemUIDB.schemaVersion == 2); assert(NemUI.profile.general.accent == "violet"); assert(#NemUI.errors == 0)')
 
     def test_migration_retains_unknown_data_and_future_schema_is_preserved(self):
         self.run_lua('NemUIDB = {schemaVersion=1, future={example=42}}')
@@ -187,6 +187,99 @@ class CoreChecks(unittest.TestCase):
         for _ in range(200):
             value = 'NEMUI1:' + ''.join(rng.choice('stnb01:;xyz+-') for _ in range(rng.randrange(50)))
             self.assertTrue(decode(value))
+
+    def test_settings_navigation_and_combat_controls(self):
+        self.login()
+        self.run_lua('''
+            assert(Test.category.name == "NemUI")
+            assert(NemUI.Options.window == nil)
+            SlashCmdList.NEMUI("")
+            local o=NemUI.Options
+            assert(o.window:IsShown() and o.pages.overview:IsShown())
+            o.navigation.profiles:Click()
+            assert(o.pages.profiles:IsShown() and not o.pages.overview:IsShown())
+            o.scopeButtons.character:Click()
+            assert(NemUI.Profiles.character.scope == "character")
+            o.accentButtons.teal:Click()
+            assert(NemUI.profile.general.accent == "teal")
+            Test.combat=true; Test:Fire("PLAYER_REGEN_DISABLED")
+            assert(not o.accentButtons.gold:IsEnabled())
+            o.accentButtons.gold:Click(); assert(NemUI.profile.general.accent == "teal")
+            Test.combat=false; Test:Fire("PLAYER_REGEN_ENABLED")
+            assert(o.accentButtons.gold:IsEnabled())
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_launcher_toggle_and_import_option_validation(self):
+        self.login()
+        self.run_lua('''
+            local module=NemUI.Modules.registry.launcher
+            assert(module.enabled and module.button:IsShown())
+            NemUI.Options:Open()
+            NemUI.Options.moduleRows.launcher.switch:Click()
+            assert(not module.enabled and not module.button:IsShown())
+            assert(NemUI.Profiles:ResetScope("launcher"))
+            assert(module.enabled and module.button:IsShown())
+            local payload={format=1,profile=NemUI:Copy(NemUI.profile)}
+            payload.profile.modules.launcher.options.angle=9999
+            assert(not NemUI.Profiles:Import("Invalid angle", assert(NemUI.Codec:Encode(payload))))
+            assert(not NemUI.Profiles:SetModuleOption("launcher", "angle", math.huge))
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_profile_transfer_dialog_and_reset_confirmation(self):
+        self.login()
+        self.run_lua('''
+            local o=NemUI.Options
+            o:Open(); o:ShowTransfer(false)
+            assert(o.transferBox:GetText():sub(1,7) == "NEMUI1:")
+            local saved=o.transferBox:GetText()
+            o:ShowTransfer(true); o.transferBox:SetText(saved); o.transferName:SetText("Imported UI")
+            o.transferSave:Click()
+            assert(NemUI.Profiles.character.profileName == "Imported UI" and not o.transfer:IsShown())
+            assert(NemUI.Profiles:SetGeneral("accent", "gold"))
+            o:ConfirmReset(); assert(o.confirm:IsShown())
+            local reset
+            for _, frame in ipairs(Test.frames) do
+                if frame.parent == o.confirm and frame.label and frame.label:GetText() == "Reset" then reset=frame end
+            end
+            assert(reset); reset:Click()
+            assert(NemUI.profile.general.accent == "violet")
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_no_specialization_and_low_resolution_layout(self):
+        self.run_lua('Test.specID=nil; Test.specName=nil; UIParent:SetSize(1024, 768)')
+        self.login()
+        self.run_lua('''
+            NemUI.Options:Open()
+            assert(not NemUI.Options.scopeButtons.specialization:IsEnabled())
+            assert(not NemUI.Profiles:SetScope("specialization"))
+            assert(NemUI.Profiles:SetGeneral("windowScale", 1.25))
+            assert(NemUI.Options.window.scale * NemUI.Options.window:GetWidth() <= UIParent:GetWidth())
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_saved_profile_and_scope_survive_reload(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:Create("Warrior", false))
+            assert(NemUI.Profiles:SetScope("specialization"))
+            assert(NemUI.Profiles:SetGeneral("accent", "gold"))
+            assert(NemUI.Profiles:SetModuleEnabled("launcher", false))
+        ''')
+        saved = self.lua.eval('assert(NemUI.Codec:Encode(NemUIDB))')
+        self.setUp()
+        self.lua.globals().savedDatabase = saved
+        self.run_lua('NemUIDB = assert(NemUI.Codec:Decode(savedDatabase))')
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles.character.profileName == "Warrior")
+            assert(NemUI.Profiles.character.scope == "specialization")
+            assert(NemUI.profile.general.accent == "gold")
+            assert(not NemUI.Modules.registry.launcher.enabled)
+            assert(#NemUI.errors == 0)
+        ''')
 
 
 if __name__ == '__main__':

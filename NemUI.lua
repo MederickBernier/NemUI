@@ -66,6 +66,7 @@ eventFrame:RegisterEvent("PLAYER_LOGIN")
 eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 eventFrame:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")
 eventFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+eventFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
 eventFrame:SetScript("OnEvent", function(self, event, loadedAddonName)
     if event == "ADDON_LOADED" then
         if loadedAddonName ~= addonName then return end
@@ -84,6 +85,8 @@ eventFrame:SetScript("OnEvent", function(self, event, loadedAddonName)
         if loadedAddonName == "player" then NemUI:ApplyProfile("specialization-change") end
     elseif event == "PLAYER_REGEN_ENABLED" then
         if NemUI.pendingApply then NemUI:ApplyProfile("after-combat") end
+        if NemUI.Options then NemUI.Options:Refresh() end
+    elseif event == "PLAYER_REGEN_DISABLED" then
         if NemUI.Options then NemUI.Options:Refresh() end
     end
 end)

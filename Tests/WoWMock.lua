@@ -3,6 +3,7 @@ Test = {frames = {}, timers = {}, messages = {}, errors = {}, combat = false,
     name = "Neiwa", realm = "Zul'jin", specID = 71, specName = "Arms"}
 SlashCmdList = {}
 UISpecialFrames = {}
+ChatFontNormal = {}
 
 function print(message) Test.messages[#Test.messages + 1] = tostring(message) end
 function geterrorhandler() return function(message) Test.errors[#Test.errors + 1] = message end end
@@ -25,9 +26,79 @@ function Frame:SetScript(script, callback) self.scripts[script] = callback end
 function Frame:RegisterEvent(event) self.events[event] = true end
 function Frame:UnregisterEvent(event) self.events[event] = nil end
 function Frame:UnregisterAllEvents() self.events = {} end
-function Frame:Hide() self.shown = false end
-function Frame:Show() self.shown = true end
+function Frame:Hide()
+    local wasShown = self.shown
+    self.shown = false
+    if wasShown and self.scripts.OnHide then self.scripts.OnHide(self) end
+end
+function Frame:Show()
+    local wasShown = self.shown
+    self.shown = true
+    if not wasShown and self.scripts.OnShow then self.scripts.OnShow(self) end
+end
 function Frame:IsShown() return self.shown end
+function Frame:SetShown(shown) if shown then self:Show() else self:Hide() end end
+function Frame:SetEnabled(enabled) self.enabled = enabled == true end
+function Frame:Enable() self.enabled = true end
+function Frame:Disable() self.enabled = false end
+function Frame:IsEnabled() return self.enabled ~= false end
+function Frame:SetAlpha(alpha) self.alpha = alpha end
+function Frame:SetSize(width, height) self.width, self.height = width, height end
+function Frame:SetWidth(width) self.width = width end
+function Frame:SetHeight(height) self.height = height end
+function Frame:GetWidth() return self.width or 100 end
+function Frame:GetHeight() return self.height or 100 end
+function Frame:SetPoint(...) self.point = {...} end
+function Frame:ClearAllPoints() self.point = nil end
+function Frame:SetFrameStrata(strata) self.strata = strata end
+function Frame:SetFrameLevel(level) self.level = level end
+function Frame:GetFrameLevel() return self.level or 1 end
+function Frame:SetBackdrop(backdrop) self.backdrop = backdrop end
+function Frame:SetBackdropColor(...) self.backdropColor = {...} end
+function Frame:SetBackdropBorderColor(...) self.borderColor = {...} end
+function Frame:SetTextColor(...) self.textColor = {...} end
+function Frame:SetClampedToScreen(value) self.clamped = value end
+function Frame:SetMovable(value) self.movable = value end
+function Frame:EnableMouse(value) self.mouseEnabled = value end
+function Frame:RegisterForDrag(...) self.dragButtons = {...} end
+function Frame:RegisterForClicks(...) self.clickButtons = {...} end
+function Frame:StartMoving() self.moving = true end
+function Frame:StopMovingOrSizing() self.moving = false end
+function Frame:SetScale(value) self.scale = value end
+function Frame:GetEffectiveScale() return self.scale or 1 end
+function Frame:GetCenter() return 100, 100 end
+function Frame:SetJustifyH(value) self.justifyH = value end
+function Frame:SetJustifyV(value) self.justifyV = value end
+function Frame:SetWordWrap(value) self.wordWrap = value end
+function Frame:SetText(value)
+    self.text = value or ""
+    if self.scripts.OnTextChanged then self.scripts.OnTextChanged(self, false) end
+end
+function Frame:GetText() return self.text or "" end
+function Frame:GetNumLines()
+    local _, newlines = self:GetText():gsub("\n", "")
+    return newlines + 1
+end
+function Frame:SetAutoFocus(value) self.autoFocus = value end
+function Frame:SetMaxBytes(value) self.maxBytes = value end
+function Frame:SetMultiLine(value) self.multiLine = value end
+function Frame:SetFontObject(value) assert(value, "Font object is required"); self.fontObject = value end
+function Frame:GetFont() return "Fonts/FRIZQT__.TTF", 12, "" end
+function Frame:SetTextInsets(...) self.insets = {...} end
+function Frame:SetFocus() self.focus = true end
+function Frame:ClearFocus() self.focus = false end
+function Frame:HighlightText() self.highlighted = true end
+function Frame:SetScrollChild(child) self.scrollChild = child end
+function Frame:SetChecked(value) self.checked = value end
+function Frame:GetChecked() return self.checked == true end
+function Frame:CreateFontString(name, layer, template)
+    return setmetatable({name = name, layer = layer, template = template, scripts = {}, shown = true}, {__index = Frame})
+end
+function Frame:Click(button)
+    if not self:IsEnabled() then return end
+    if self.kind == "CheckButton" then self.checked = not self.checked end
+    if self.scripts.OnClick then self.scripts.OnClick(self, button or "LeftButton") end
+end
 function Frame:Fire(event, ...)
     if self.events[event] and self.scripts.OnEvent then self.scripts.OnEvent(self, event, ...) end
 end
@@ -38,6 +109,25 @@ function CreateFrame(kind, name, parent, template)
     if name then _G[name] = frame end
     return frame
 end
+UIParent = CreateFrame("Frame", "UIParent")
+UIParent:SetSize(1920, 1080)
+Minimap = CreateFrame("Frame", "Minimap", UIParent)
+Minimap:SetSize(160, 160)
+GameTooltip = {
+    SetOwner = function(self, owner) self.owner = owner end,
+    IsOwned = function(self, owner) return self.owner == owner end,
+    AddLine = function() end,
+    Show = function(self) self.shown = true end,
+    Hide = function(self) self.shown, self.owner = false, nil end,
+}
+function GetCursorPosition() return 200, 200 end
+Settings = {
+    RegisterCanvasLayoutCategory = function(panel, name)
+        Test.settingsPanel = panel
+        return {GetID = function() return 101 end, name = name}
+    end,
+    RegisterAddOnCategory = function(category) Test.category = category end,
+}
 function Test:Fire(event, ...)
     -- Snapshot: an event handler can create frames without receiving this event twice.
     local frames = {}

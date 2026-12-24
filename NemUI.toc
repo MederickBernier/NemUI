@@ -9,3 +9,5 @@ Core/Utils.lua
 Core/Codec.lua
 Core/Profiles.lua
 Core/Modules.lua
+Modules/Launcher.lua
+Options/Window.lua
