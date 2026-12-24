@@ -1934,6 +1934,93 @@ class CharacterChecks(unittest.TestCase):
         CoreChecks.setUp(self)
         self.lua.execute((ROOT / 'Tests/CharacterMock.lua').read_text(encoding='utf-8'))
 
+    def enable(self):
+        self.login()
+        self.run_lua('assert(NemUI.Profiles:SetModuleEnabled("character",true)); Test.character=NemUI.Modules.registry.character; assert(Test.character.enabled)')
+
+    def test_panel_is_optional_separate_and_updates_only_while_visible(self):
+        self.login()
+        self.run_lua('assert(not NemUI.Modules.registry.character.enabled and not NemUI.Modules.registry.character.window)')
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleEnabled("character",true)); local m=NemUI.Modules.registry.character
+            assert(m.windowReady and not m.window:IsShown() and not m.snapshot and not Test.nativeCharacter)
+            assert(m:Toggle()); assert(m.window:IsVisible() and m.snapshot.gear.bySlot[1].level == 615)
+            local original=m.snapshot; Test:Fire("UNIT_STATS","target"); assert(m.snapshot == original)
+            for i=1,20 do Test:Fire("UNIT_STATS","player") end
+            assert(not m.snapshot and m.refreshTimer)
+            local timers=0; for _ in pairs(m.timers) do timers=timers+1 end; assert(timers == 1)
+            Test:Advance(1); assert(m.snapshot and not m.refreshTimer)
+            assert(m:Toggle()); Test:Fire("UNIT_STATS","player"); assert(not m.refreshTimer and not m.snapshot)
+            assert(not Test.nativeCharacter and #Test.equippedSets == 0 and #NemUI.errors == 0)
+        ''')
+
+    def test_manual_set_equip_revalidates_contents_missing_items_and_click_state(self):
+        self.enable()
+        self.run_lua('''
+            local m=Test.character; m:Toggle(); m:SelectTab("sets")
+            assert(m:SelectSet(m.snapshot.sets[2])); assert(#Test.equippedSets == 0)
+            Test.sets[0].items[1]=1003; assert(not m:EquipSelected() and #Test.equippedSets == 0)
+            assert(m:SelectSet(m.snapshot.sets[2])); Test.cursorItem=true
+            assert(not m:EquipSelected()); Test.cursorItem=false; Test.setLocked=true
+            assert(not m:EquipSelected()); Test.setLocked=false
+            Test.combat=true; assert(not m:EquipSelected()); Test.combat=false
+            NemUI.pendingApply=true; assert(not m:EquipSelected()); NemUI.pendingApply=false
+            Test.sets[0].lost=1; m:RefreshData(); assert(m:SelectSet(m.snapshot.sets[2]))
+            assert(not m:EquipSelected() and #Test.equippedSets == 0)
+            Test.sets[0].lost=0; m:RefreshData(); assert(m:SelectSet(m.snapshot.sets[2]))
+            assert(m:EquipSelected() and Test.equippedSets[1] == 0 and not m.selectedSet)
+            Test:Advance(30); assert(#Test.equippedSets == 1 and #NemUI.errors == 0)
+        ''')
+
+    def test_rejected_set_calls_and_handler_errors_are_redacted_without_retry(self):
+        self.enable()
+        self.run_lua('''
+            local m=Test.character; m:Toggle(); assert(m:SelectSet(m.snapshot.sets[2]))
+            C_EquipmentSet.UseEquipmentSet=function() error("PRIVATE_EQUIP_SENTINEL") end
+            assert(not m:EquipSelected()); Test:Advance(5)
+            assert(#Test.equippedSets == 0 and not m.selectedSet)
+            NemUI.Character.Stats=function() error("PRIVATE_STAT_SENTINEL") end
+            Test:Fire("UNIT_STATS","player"); Test:Advance(1)
+            assert(m.status == "error" and not m.enabled and not m.window:IsShown())
+            for _,message in ipairs(Test.errors) do
+                assert(not message:find("PRIVATE_EQUIP_SENTINEL",1,true) and not message:find("PRIVATE_STAT_SENTINEL",1,true))
+            end
+        ''')
+
+    def test_restriction_combat_pending_spec_and_disable_clear_stale_observations(self):
+        self.enable()
+        self.run_lua('''
+            local m=Test.character; m:Toggle()
+            local baseline=assert(NemUI.Profiles:Export())
+            Test.statsRestricted=true; Test:Fire("ADDON_RESTRICTION_STATE_CHANGED",2,1)
+            assert(not m.snapshot); Test:Advance(1)
+            assert(m.snapshot.stats.restricted and not m.snapshot.stats.attributes[1].value)
+            Test.statsRestricted=false; Test:Fire("ADDON_RESTRICTION_STATE_CHANGED",2,0); Test:Advance(1)
+            assert(m.snapshot.stats.attributes[1].value == 120)
+            assert(NemUI.Profiles:Export() == baseline)
+            Test.combat=true; Test:Fire("PLAYER_REGEN_DISABLED"); assert(not m.window:IsShown())
+            Test.specID=72; Test:Fire("PLAYER_SPECIALIZATION_CHANGED","player")
+            assert(NemUI.pendingApply and not m.snapshot)
+            Test.combat=false; Test:Fire("PLAYER_REGEN_ENABLED")
+            assert(not NemUI.pendingApply)
+            assert(NemUI.Profiles:SetModuleEnabled("character",false))
+            assert(not m.window:IsShown() and not m.snapshot and not next(m.timers) and not next(m.events))
+            assert(not NemUI.Layout.members.character and #Test.equippedSets == 0 and #NemUI.errors == 0)
+        ''')
+
+    def test_gear_changes_invalidate_comparison_and_native_controls_require_input(self):
+        self.enable()
+        self.run_lua('''
+            local m=Test.character; m:Toggle(); m:SelectTab("compare")
+            m.compareInput:SetText(Test.items[1003].link); m.compareRun:Click()
+            assert(m.comparison and #Test.equippedSets == 0)
+            Test.gear[1]=1003; Test:Fire("PLAYER_EQUIPMENT_CHANGED",1,true); Test:Advance(1)
+            assert(not m.comparison and m.snapshot.gear.bySlot[1].id == 1003)
+            assert(not Test.nativeCharacter); m.nativeButton:Click(); assert(Test.nativeCharacter == "PaperDollFrame")
+            Test.combat=true; assert(not m:NativeCharacter()); Test.combat=false
+            assert(#Test.equippedSets == 0 and #NemUI.errors == 0)
+        ''')
+
     def test_stats_keep_rating_percentage_and_native_averages_distinct(self):
         self.login()
         self.run_lua('''

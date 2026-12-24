@@ -33,6 +33,8 @@ Modules/InterfaceTools.lua
 Modules/CraftingOrders.lua
 Modules/Messenger.lua
 Modules/MessengerUI.lua
+Modules/Character.lua
+Modules/CharacterUI.lua
 Options/Window.lua
 Options/Layout.lua
 Options/Quests.lua

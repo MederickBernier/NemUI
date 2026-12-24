@@ -175,7 +175,11 @@ function C:Sets()
         if name and self:Number(info[3]) == id and type(info[4]) == "boolean" then
             local row={id=id,name=name,equipped=info[4],count=self:Number(info[5]),worn=self:Number(info[6]),bag=self:Number(info[7]),lost=self:Number(info[8])}
             local signature={id,name,row.count,row.worn,row.bag,row.lost}
-            local valid=type(items) == "table" and row.count and row.worn and row.bag and row.lost
+            local valid=type(items) == "table"
+            for _,value in ipairs({info[5],info[6],info[7],info[8]}) do
+                if not self:Number(value) or value < 0 or value > 19 or value % 1 ~= 0 then valid=false end
+            end
+            if not row.count or not row.worn or not row.bag or not row.lost then valid=false end
             if valid then
                 for slot=1,19 do
                     local value=items[slot]
