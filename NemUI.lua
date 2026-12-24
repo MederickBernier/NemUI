@@ -1,7 +1,7 @@
 local addonName, NemUI = ...
 
 NemUI.name = addonName
-NemUI.version = "0.7.0-dev"
+NemUI.version = "0.7.1-dev"
 NemUI.initialized = false
 NemUI.ready = false
 NemUI.errors = {}
@@ -129,10 +129,6 @@ SlashCmdList["NEMUI"] = function(message)
         if module.enabled then
             local ok,err=module:Guard(module.Toggle,module); if ok == false then NemUI:Print(err) end
         else NemUI.Options:OpenMessenger(); NemUI:Print("Enable Whisper messenger here to open conversations.") end
-    elseif command == "announce" or command == "announcements" then
-        if not NemUI.ready then NemUI:Print("NemUI is not ready yet."); return end
-        if (message or ""):match("^%s*%S+%s+(%S+)") == "status" then NemUI.Options:AnnouncementReport()
-        else NemUI.Options:OpenAnnouncements() end
     elseif command == "tools" then
         if NemUI.ready then NemUI.Options:OpenTools() else NemUI:Print("NemUI is not ready yet.") end
     elseif command == "fish" then
@@ -163,7 +159,7 @@ SlashCmdList["NEMUI"] = function(message)
     elseif command == "version" then
         NemUI:Print("v" .. NemUI.version)
     elseif command == "help" then
-        NemUI:Print("/nemui opens settings. Also: announce, messages, messenger, fish, tools, quests, tracker, status, version, help.")
+        NemUI:Print("/nemui opens settings. Also: messages, messenger, fish, tools, quests, tracker, status, version, help.")
     else
         NemUI:Print("Unknown command. Type /nemui help for available commands.")
     end
