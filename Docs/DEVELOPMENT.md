@@ -251,6 +251,64 @@ suppression. This is not a replacement for native achievements, scenario/Delve/
 Mythic+ modules or secure quest-item buttons. Do not disable those workflows by
 default or claim they have been implemented.
 
+## Fishing and convenience modules
+
+`NemUI.Tools` supplies plain-value normalization, option validation, modifier
+guards, currency formatting and CVar leases. Each lease records its owner,
+baseline and applied value. A consumer that detects a later external edit yields
+that setting for the remainder of its lease period. Release restores only
+still-matching values and defers protected writes in combat through Layout.
+Unexposed/failed CVar writes return a warning rather than a guessed success.
+
+The seven phase 0.5 modules have independent switches and start disabled:
+
+| Module ID | Responsibility |
+|---|---|
+| `fishing` | Explicit session, secure cast button, temporary cast/Interact key and channel CVars. |
+| `vendor` | Eligible junk sales, exclusions, repair/fallback and receipts. |
+| `questTools` | Acceptance, completion and explicitly allowed gossip; choices stay manual. |
+| `loot` | Accelerate a native-auto-loot event without suppressing confirmations. |
+| `acceptance` | Optional resurrection/summon acceptance with sender/context/timer guards. |
+| `interfaceTools` | Talking-head hiding and selected leased interface CVars. |
+| `craftingOrders` | Decorate native reagent cells and append available reagent details. |
+
+Fishing uses `C_SpellBook.IsSpellKnown` with a legacy fallback, localized spell
+names for casting, and known fishing channel IDs/name matching. Casting stays in
+SecureActionButtonTemplate or Blizzard's spell binding; a channel switches the
+session key to INTERACTTARGET. No timer casts or detects a bite. A restricted
+state handler clears the owner's bindings and hides its button on combat entry;
+unsecure callbacks do not mutate protected attributes during combat. The module
+manually owns its secure controls rather than passing them to generic TrackFrame
+cleanup, which would attempt an insecure Hide on an error during combat.
+Double-click filtering applies to the cast button only. Session state is not
+saved/exported. Sound enhancement changes existing game CVars only; it never
+enables sound channels or touches master/system volume.
+
+Vendor sessions have tokens so timers from a prior merchant cannot act in a new
+visit. Sales verify bag quantity and money changes with bounded delayed checks,
+skip unavailable metadata and cap stacks at 12. Repair waits for updated costs,
+checks guild permission/allowance/balance, and uses personal funds only when
+configured. Closed/paused sessions cannot trigger subsequent transactions.
+Receipts distinguish confirmed completion from an unconfirmed/failed operation.
+Vendor and quest ID maps allow 100 enabled entries and 500 stored true/false
+entries; false values explicitly disable inherited IDs in sparse profile layers.
+
+Quest/gossip helpers suppress duplicate events and never auto-confirm payments,
+code entry or selectable quest rewards. Fast loot follows LOOT_OPENED's native
+autoLoot argument and leaves the native loot UI/confirmations/rolls in place.
+Acceptance checks are delayed briefly and recheck context, sender and expiry;
+superseded resurrection requests and disabled-module timers cannot accept later.
+Talking-head hooks dismiss presentations only while enabled; they do not replay
+the old presentation on disable.
+
+Crafting-order decoration uses guarded hooks on discovered native reagent
+cells, their existing rowData and current reagentInfo/reagent structures. It
+handles late professions loading and pooled Populate calls, preserving native
+sorting, size and scripts. Discovery is limited to 512 frames/depth 7, once per
+second while the professions window is shown. Later external label changes
+yield until a native Populate; teardown restores still-owned labels and closes
+owned tooltips. No order requests, claims, placements or crafts are automated.
+
 ## Run development checks
 
 Install the development-only `lupa` package, then run from the addon repository:
@@ -267,7 +325,8 @@ python Tests/run.py --runtime-path C:/path/to/dev-tools
 ```
 
 The harness explicitly uses `lupa.lua51`. It loads actual runtime files from the
-manifest and exercises them with Tests/WoWMock.lua and Tests/QuestMock.lua. No test file
+manifest and exercises them with Tests/WoWMock.lua, Tests/QuestMock.lua and
+Tests/ToolsMock.lua. No test file
 is loaded by WoW. The checks cover lifecycle/error cleanup, dependency handling,
 inheritance/isolation, import validation, simulated reloads, settings actions,
 combat deferral, startup during combat, absent specializations, viewport geometry,
@@ -275,7 +334,9 @@ minimap metadata/zoom/restoration and conservative button collection. Quest chec
 cover watch/selection consistency, filters/sorting/pagination, delayed metadata,
 expiration, bounded scans, subscriber cleanup, map/waypoint guards, profile scopes,
 read-only combat data, settings actions and native tracker restoration. There are
-66 passing checks in phase 0.4.
+90 passing checks in phase 0.5, including tool profile scopes/exports, secure
+handler snippets, manual cast/double-click behavior, channel/key/CVar restoration,
+delayed vendor transactions, exclusions, acceptance/loot guards and native cell reuse.
 
 The mock does not prove actual frame rendering, protected-action behavior,
 Blizzard template availability or compatibility with other addons. Those require
@@ -294,3 +355,10 @@ the [live checklist](VALIDATION.md).
 - [Quest reward currencies](https://warcraft.wiki.gg/wiki/API_C_QuestLog.GetQuestRewardCurrencies)
 - [Map hierarchy](https://warcraft.wiki.gg/wiki/API_C_Map.GetMapChildrenInfo)
 - [Native quest details](https://warcraft.wiki.gg/wiki/API_QuestMapFrame_OpenToQuestDetails)
+- [Current spellbook knowledge API](https://warcraft.wiki.gg/wiki/API_C_SpellBook.IsSpellKnown)
+- [Temporary spell/click bindings](https://warcraft.wiki.gg/wiki/Creating_key_bindings)
+- [Native secure action handlers](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_FrameXML/SecureTemplates.lua)
+- [Native container API](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_APIDocumentationGenerated/ContainerDocumentation.lua)
+- [Native gossip API](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_APIDocumentationGenerated/GossipInfoDocumentation.lua)
+- [Native summon API](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_APIDocumentationGenerated/SummonInfoDocumentation.lua)
+- [Native crafting-order reagent cells](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_ProfessionsTemplates/Blizzard_ProfessionsTemplates.lua)

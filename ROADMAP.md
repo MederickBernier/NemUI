@@ -6,7 +6,7 @@ NemUI brings the selected features of HorizonSuite, SunnArt, WorldQuestsList,
 BetterFishing, WhisperMessenger and RSA into one coordinated addon. It is named
 for **N**eiwa, **E**lunarÿa and **M**aranzya.
 
-## Current build: 0.4.0-dev
+## Current build: 0.5.0-dev
 
 - [x] Create the NemUI addon folder and Retail manifest.
 - [x] Add a Lua entry point and private addon namespace for future modules.
@@ -23,17 +23,21 @@ for **N**eiwa, **E**lunarÿa and **M**aranzya.
 - [x] Add quest objectives, progress, grouping, sorting, collapsing and visibility controls.
 - [x] Add a paginated world-quest browser with filters, search and delayed reward data.
 - [x] Add Quests settings and /nemui quests / tracker commands.
-- [x] Execute 66 Lua 5.1 behavioral checks, including restoration and quest-state transitions.
+- [x] Add manual fishing sessions, secure cast/interact controls and temporary sound settings.
+- [x] Add vendor, quest, loot, acceptance, interface and crafting-order conveniences.
+- [x] Add Tools settings and /nemui fish / tools commands.
+- [x] Execute 90 Lua 5.1 behavioral checks, including delayed transactions and cleanup.
 - [ ] Verify the current build loads and renders correctly in the actual game on all three characters.
 
-The core, profiles, settings, viewport panels, minimap and quest modules are implemented.
+The core, profiles, settings, layout, quest, fishing and convenience modules are implemented.
 New modules start disabled. Original addon profiles have not been imported.
-Fishing, messenger and announcements are not implemented yet. Broader non-quest
+Messenger and announcements are not implemented yet. Broader non-quest
 tracker categories remain with Blizzard or existing addons.
 The manifest targets the local client's saved interface version, 120107.
 
-Phases 0.2 through 0.4 have implementation and automated coverage. In-game layout
-and quest acceptance, including actual WorldFrame resizing, remain pending. RSA feasibility
+Phases 0.2 through 0.5 have implementation and automated coverage. In-game layout,
+quest, fishing and convenience acceptance remain pending, including secure input
+and actual WorldFrame resizing. RSA feasibility
 work remains separate follow-up work.
 See [README.md](README.md), [development notes](Docs/DEVELOPMENT.md) and
 [validation checklist](Docs/VALIDATION.md).
@@ -58,12 +62,19 @@ See [README.md](README.md), [development notes](Docs/DEVELOPMENT.md) and
 | Modules/Tracker.lua | Quest objectives and optional native tracker suppression. |
 | Modules/WorldQuests.lua | Paginated world-quest browser with live filters. |
 | Options/Quests.lua | Quest layout and behavior controls. |
+| Core/Tools.lua | Plain-value helpers, modifier guards and reversible CVar leases. |
+| Modules/Fishing.lua | Explicit fishing sessions, secure controls and temporary sound. |
+| Modules/Vendor.lua | Bounded junk sales, exclusions, repair fallback and receipts. |
+| Modules/QuestTools.lua / Loot.lua | Quest/gossip helpers and native-auto-loot acceleration. |
+| Modules/Acceptance.lua / InterfaceTools.lua | Resurrection/summon and interface options. |
+| Modules/CraftingOrders.lua | Native reagent column colors and detail tooltip. |
+| Options/Tools.lua | Fishing and convenience settings. |
 | Tests/ | Lua 5.1 behavioral checks with an explicit WoW API mock. |
 | ROADMAP.md | Feature inventory, implementation phases and acceptance criteria. |
 
 For the first in-game check, restart WoW if it was already open when the folder
 was created, check NemUI in the AddOns list, log in and type `/nemui`. The expected
-response opens the settings window. `/nemui status` reports version 0.4.0-dev,
+response opens the settings window. `/nemui status` reports version 0.5.0-dev,
 active profile and module status. There is no automatic startup message.
 Reload and run `/nemui status` again;
 check for errors with the existing BugGrabber/BugSack tools.
@@ -93,7 +104,7 @@ are called out explicitly.
 ### Core, settings and profiles
 
 - [x] Central module registry with dependency ordering, enable/disable, error isolation and cleanup.
-- [x] Settings window with Overview, Modules, Profiles, Viewport, Minimap and Quests pages.
+- [x] Settings window with Overview, Modules, Profiles, Viewport, Minimap, Quests and Tools pages.
 - [ ] Searchable settings as the number of options grows.
 - [x] Named base profiles with account, character and specialization scopes.
 - [x] Copy, export, import and reset profiles; reset individual modules by scope.
@@ -171,11 +182,12 @@ preset packs remain future work.
 
 ### Fishing: BetterFishing-style features
 
-- [ ] User-triggered fishing keybind and bobber interaction where supported.
-- [ ] Optional double-click controls with clear context and combat safeguards.
-- [ ] Fishing-specific sound enhancement and restoration of the prior settings.
-- [ ] Configurable fishing state and clear feedback for unavailable actions.
-- [ ] Restore temporary changes when fishing ends or the module is disabled.
+- [x] User-triggered secure cast key and native Interact binding during a fishing channel.
+- [x] Optional double-click on the NemUI cast button, gap controls and combat safeguards.
+- [x] Fishing-specific sound enhancement and restoration of still-owned prior settings.
+- [x] Explicit session controls and feedback for unknown Fishing, missing APIs or competing ownership.
+- [x] Restore temporary changes when fishing ends or the module is disabled.
+- [ ] Consider a secure whole-world double-click gesture after live input validation.
 
 Fishing remains an interaction tool: no unattended casting, looting or repeated
 input generation. Test supported interactions on the installed client before
@@ -220,15 +232,15 @@ be presented as a manual action rather than a confirmed spell outcome.
 
 ### Convenience tools: selected additions from the settings audit
 
-- [ ] Auto-sell junk with exclusions and a sale summary.
-- [ ] Auto-repair with guild-funds preference, fallback and repair summary.
-- [ ] Faster looting within supported game behavior.
-- [ ] Configurable quest acceptance, turn-in and gossip with an override key.
-- [ ] Handle reward choices explicitly instead of silently discarding a choice.
-- [ ] Configurable resurrection/summon acceptance where supported and desired.
-- [ ] Talking-head visibility controls, owned by one module.
-- [ ] Selected supported interface/CVar controls.
-- [ ] Crafting-order reagent column enhancement.
+- [x] Bounded junk sales with ID exclusions, protected categories and observed sale receipts.
+- [x] Auto-repair with guild-funds preference, explicit personal fallback and verified receipt.
+- [x] Faster native-auto-loot, preserving confirmation/failed-item handling.
+- [x] Configurable quest acceptance, turn-in and allow-listed gossip with an override key.
+- [x] Explicitly leave all selectable quest reward choices manual with feedback.
+- [x] Optional resurrection/summon acceptance, group/context/timer checks and override.
+- [x] Talking-head hiding, with inert hooks while the module is disabled.
+- [x] Reversible native auto-loot, loot-at-mouse and AFK settings.
+- [x] Native crafting-order reagent column colors and available quantity/source tooltip detail.
 
 ### Later extensions
 
@@ -253,7 +265,7 @@ after its stated behavior is implemented and the relevant game checks have passe
 | 0.2: Foundation and feasibility | Module lifecycle, settings, profiles, shared layout; early announcement and viewport proofs of concept. | Profile separation and cleanup work; compatibility limits are recorded before dependent work expands. |
 | 0.3: Layout | Viewport panels, minimap/widgets/zoom, drawer and dedicated settings implemented; 41 checks pass. | Live move/resize/disable/restore acceptance across combat, UI scaling and loading screens remains pending. |
 | 0.4: Objectives and world quests | Shared quest model, quest tracker, world-quest browser, map actions and settings implemented; 66 checks pass overall. | Live selection/tracking stays consistent as zones, quest state and rewards change; native content/restoration is verified. |
-| 0.5: Fishing and conveniences | Fishing controls, vendor/quest tools, talking-head controls and quick tools. | Supported actions work, exclusions are honored and temporary changes restore correctly. |
+| 0.5: Fishing and conveniences | Fishing, vendor/quest/loot, acceptance, interface and reagent tools plus settings implemented; 90 checks pass overall. | Live secure input, transactions, exclusions, modifier behavior and restoration are verified before existing addons are retired. |
 | 0.6: Messenger | Conversations, player/Battle.net handling, history and notifications. | Deliberate message checks pass, privacy controls work and restricted-chat fallback avoids message loss/duplication. |
 | 0.7: Announcements | Templates, contexts and supported class-specific announcements. | Selected spells/channels work in actual supported contexts; unavailable cases are clearly identified. |
 | 0.8: Presentation | Notifications, optional tooltips/loot styling, polish and migration tooling. | A consistent visual system and repeatable imports work without overwriting original settings. |

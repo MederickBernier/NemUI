@@ -1,8 +1,8 @@
-# Phase 0.4 validation (including core/layout regressions)
+# Phase 0.5 validation (including core/layout/quest regressions)
 
 ## Automated results
 
-66 Lua 5.1 checks passed on 24 December 2026. All runtime files were loaded from
+90 Lua 5.1 checks pass for phase 0.5. All runtime files were loaded from
 the manifest by the harness. Profile input fuzz checks use 200 deterministic
 malformed strings. Git whitespace checks passed.
 
@@ -32,6 +32,20 @@ tooltip cleanup, mouseover cleanup and restricted/unavailable objective values.
 Completed scans report idle to views; stopping the last consumer during a batch
 does not schedule more work.
 
+Tools coverage includes reversible CVar leases and external-edit yielding,
+protected cleanup deferral, eligible/excluded/locked/quest/set/equippable/refundable
+items, unavailable prices, sale limits and failures, delayed sale observation,
+closed/stale merchants, held cursor and modifier/combat guards. Repair checks
+cover guild allowance, delayed success, explicit personal fallback and failure.
+Quest tests preserve selectable rewards, suppress repeated actions and constrain
+gossip choices. Loot/acceptance tests cover native-auto-loot, manual confirmations,
+sender/context/timer/expiry guards and cancellation after disable. Fishing tests
+exercise manual sessions, cast/Interact switching, secure combat snippets,
+double-click debounce, CVar restoration, current spellbook APIs, missing skills,
+invalid keys and conflicting ownership. Settings/scoped-ID replacement, profile
+inheritance/export without live session data, late professions loading, pooled
+reagent cells, external labels and restoration are covered.
+
 These are behavioral checks using a WoW API mock. No in-game validation has been
 performed by the development harness.
 
@@ -41,7 +55,7 @@ performed by the development harness.
   NemUI is available and enabled in the AddOns list.
 - [ ] Log in and run `/nemui status`. Verify readiness, the character/spec label,
   current profile and one active launcher module without new Lua errors.
-- [ ] Open `/nemui`, navigate all six pages and the three Quests sections, move the window and close with
+- [ ] Open `/nemui`, navigate all seven pages, the three Quests and four Tools sections, move the window and close with
   Escape. Check that text and controls fit at the actual display/UI scale.
 - [ ] Change accent and scale; verify the launcher and settings styling update.
 - [ ] Open NemUI through the native AddOns settings entry.
@@ -157,6 +171,67 @@ performed by the development harness.
   timers should stop; native watch state should remain as deliberately set.
 - [ ] Review Lua errors, protected-action/taint reports and client CPU/memory on
   all three characters before retiring existing quest addons.
+
+## Live fishing and convenience acceptance
+
+- [ ] Begin with all new modules disabled. `/nemui tools` opens settings and
+  `/nemui fish` opens Fishing settings without silently enabling it or starting a cast.
+- [ ] Check all Tools controls at the actual resolution/UI scale. Enable each
+  module independently and confirm its unused switches do not perform actions.
+- [ ] With BetterFishing loaded, check Fishing reports blocked. After it releases
+  controls and a reload, check NemUI can activate. Do not change other addons automatically.
+- [ ] Start a fishing session deliberately. Test a known Fishing character and a
+  character without the profession; the latter should receive feedback.
+- [ ] Choose a session key with an existing binding. It should cast Fishing while
+  ready, become Interact during the channel, and restore its normal action on
+  session end, disable, world entry and reload. Check keyboard and extra mouse keys.
+- [ ] Face a bobber, wait for the bite and press the key. Verify actual targeting,
+  camera/range behavior and manual bobber fallback. Confirm no cast or hook occurs
+  just from waiting, unrelated spell channels, timers or loot events.
+- [ ] Test the cast button, position and visibility settings; its optional double
+  click must require two clicks within the chosen gap and debounce a third click.
+  Check the override modifier and right-click ending the session.
+- [ ] Test effects-volume enhancement and quiet ambience/music separately. Compare
+  exact prior game CVars after channel/session end and disable. Sound channel mute,
+  master volume and system volume must remain unchanged. Change a volume manually
+  mid-channel; later channel updates/cleanup should preserve that edit.
+- [ ] Enter combat during a session. The secure handler must clear the fishing
+  binding and hide the button without blocked actions/taint. The session must stay
+  stopped after combat; check deferred native/CVar cleanup.
+- [ ] Check druid form, mounted and moving states. Native cast failures should
+  remain native feedback; NemUI must not automate form/movement changes.
+- [ ] Configure item exclusions before enabling selling. At a vendor, compare
+  eligible poor-quality items against locked, quest, equipment-set, equippable,
+  refundable, excluded and zero/unavailable-price items. Only eligible items sell.
+- [ ] Check the 1–12 stack limit and confirmed receipt values. Close the vendor,
+  hold the override key, enter combat or hold an item on the cursor; no subsequent
+  sale should fire. Check slow/failing sales without duplicate attempts or false receipts.
+- [ ] Test guild repair with permission/allowance, insufficient guild funds,
+  disabled personal fallback and insufficient personal funds. Confirm actual gold
+  use and receipt source; delayed guild responses must not immediately spend personal funds.
+- [ ] Test direct quest acceptance, complete/incomplete progress, gossip quests,
+  trivial filtering and repeatable quests. Check modifiers, combat and repeated events.
+- [ ] Test zero, one and multiple selectable quest rewards. Only zero-choice
+  rewards should auto-complete; every choice must remain visible and manual.
+- [ ] Test one allowed unflagged gossip option, ambiguous matches, disallowed IDs,
+  spell/flagged options and confirmation/code/payment dialogs. Prompts remain manual.
+- [ ] Test native auto-loot on/off and its modifier, ordinary loot, full bags,
+  bind confirmations, currency and loot rolls. Check native feedback and UI remain available.
+- [ ] Test each resurrection/summon opt-in with group-only on/off, unknown sender,
+  modifier held, resurrection delay, expired/changed summon, combat and PvP context.
+  Disable the module during a pending request; nothing should accept afterward.
+- [ ] Toggle talking-head hiding. Future presentations should resume when off;
+  dismissed presentations need not replay. Check no visibility enforcement while disabled.
+- [ ] Test native auto-loot, loot-at-mouse and AFK options individually. On disable
+  restore still-owned settings while preserving subsequent user/addon edits.
+- [ ] Open professions before and after enabling reagent enhancement. Check
+  All/Some/None colors, available quantity/source tooltips, paging/row reuse and
+  missing data. Native sort, size and clicks should remain intact. Disable and
+  verify label restoration, tooltip cleanup and no automated order/crafting actions.
+- [ ] Check Character/Spec overrides, named profile changes, export/import and
+  reload across all tool settings. Sessions must not export or restart automatically.
+- [ ] Review BugSack, blocked-action/taint messages and client performance on Neiwa,
+  Elunarÿa and Maranzya before retiring the corresponding existing addons.
 
 ## Remaining announcement feasibility work
 

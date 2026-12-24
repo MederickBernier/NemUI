@@ -3,8 +3,8 @@
 Your interface. Your way.
 
 NemUI is a modular Retail WoW interface suite named for Neiwa, Elunarÿa and
-Maranzya. Version **0.4.0-dev** provides the core, profiles, settings, viewport
-panels, minimap layout, addon-button drawer, objective tracker and world-quest list.
+Maranzya. Version **0.5.0-dev** provides the core, profiles, layout, quest tools,
+fishing controls and independent convenience modules.
 
 ## Open settings
 
@@ -17,6 +17,8 @@ button or **Options > AddOns > NemUI > Open NemUI**.
 | `/nemui` or `/nemui settings` | Open/close the settings window. |
 | `/nemui quests` | Toggle the world-quest list; open its settings if disabled. |
 | `/nemui tracker` | Open tracker settings. |
+| `/nemui tools` | Open fishing and convenience settings. |
+| `/nemui fish` | Start/end a fishing session; open settings if the module is disabled. |
 | `/nemui status` | Print readiness, current profile/scope and module/error counts. |
 | `/nemui version` | Print the development version. |
 | `/nemui help` | List commands. |
@@ -34,9 +36,111 @@ the slash command and native settings entry remain available.
 - **Viewport:** configure four edge panels, textures/colors and optional game-view resizing.
 - **Minimap:** configure map layout, information widgets, zoom and button collection.
 - **Quests:** configure tracker layout/behavior and world-quest list layout.
+- **Tools:** Fishing, Vendor, Quests / loot, and Other tools sections.
 
 The window is draggable by its header and closes with Escape. It scales down to
 fit the screen when necessary. Its position is session-only in this build.
+
+## Phase 0.5: fishing and convenience tools
+
+All seven new modules start **disabled**. Selling, repair, quest automation,
+acceptance and interface overrides also require their individual opt-ins.
+Restart WoW after adding runtime files, open `/nemui tools`, choose
+your profile scope, configure the features you want and enable their modules.
+Use one addon for each vendor, quest or fishing workflow during live testing.
+NemUI never changes another addon's settings or enabled state.
+
+### Fishing
+
+Enable Fishing, optionally enter a session key such as `F8`, `ALT-F` or `BUTTON5`,
+then use **Start / end fishing session** or `/nemui fish`. Sessions start manually
+and do not persist through reload/profile reapplication. The key temporarily
+overrides its existing action only for the session. Clearing the key leaves your
+normal bindings intact; no permanent key bindings are saved by NemUI.
+
+Press the key to cast Fishing. During a detected fishing channel it becomes
+Blizzard's Interact action; press it again when the bobber bites. Face the bobber
+and keep it within the client's interaction range. The optional soft-targeting
+settings apply only during the channel. If targeting is unavailable, use the
+normal bobber click or native Interact controls. There is no bite detector,
+timer-driven cast or unattended fishing loop.
+
+The visible cast button supports one click or an optional double-click with a
+configurable gap. **Double-click applies to NemUI's button**, not the whole game
+world. Holding the configured modifier pauses mouse casting; right-clicking the
+button ends the session. The key itself uses the exact configured key/modifiers.
+Button position uses percentage controls. Disabling its display still permits
+your session key or normal Fishing action. The module blocks activation when
+BetterFishing is loaded so both do not compete for controls.
+
+Enhanced sound optionally sets effects volume and quiets ambience/music only
+while channeling. It does not enable muted sound channels, change the master
+volume or affect system volume. Prior game settings restore at channel end,
+session end or disable, unless a later external edit superseded them. Combat
+ends the session: a secure state handler clears owned bindings/hides the cast
+button; ordinary protected cleanup waits until combat ends. World entry ends an
+active session too. Secure input and bobber interaction still need live acceptance.
+
+### Vendor tools
+
+Enable selling and/or repair independently. Selling considers poor-quality
+items with loaded positive vendor prices. It always skips locked, quest,
+equipment-set, refundable and explicitly excluded items; **Keep equippable junk**
+is on by default. Enter up to 100 excluded numeric item IDs, separated by commas
+or spaces, and save them in the current profile scope. Missing item/price data
+is skipped rather than guessed.
+
+Sales process one stack at a time and wait for observable bag/money changes.
+The per-visit limit is 1–12 stacks, default 12. Remaining items stay in the bags;
+reopening the vendor starts another visit. Receipts count confirmed stack/item
+changes and their loaded vendor value. Failed or unconfirmed sales are not
+reported as successful. Closing the vendor, the override key, a held cursor item
+or combat prevents further sale actions. Buyback contents are not preserved
+beyond the game's normal buyback rules; review exclusions before enabling sales.
+
+Repair can prefer guild funds, checking permission, balance and withdrawal
+allowance. Personal fallback is a separate switch. Verification waits for updated
+repair costs before reporting success or trying the fallback. Closing the vendor
+or pausing stops further repair actions. Failed/unconfirmed repairs get no success
+receipt. All receipts can be disabled. Hold the configured modifier while opening
+a vendor to skip its automatic tools for that visit.
+
+### Quest helpers and fast looting
+
+Quest acceptance, turn-in and gossip are separate switches. Completed quests are
+selected by native quest ID; trivial available gossip quests are optional.
+Turn-in proceeds only when completable. **All selectable reward choices remain
+manual**, including a single choice, with feedback in chat. Duplicate event
+actions are suppressed. The override modifier or combat pauses these helpers.
+
+Gossip uses an explicit numeric option-ID allow list. Only one matching available,
+unflagged option without a spell action is selected. Ambiguous choices, code
+entry and confirmation dialogs remain manual; NemUI never confirms payment or
+confirmation prompts. Both ID lists retain sparse false overrides so inherited
+entries can be removed; they allow 100 enabled IDs and 500 stored on/off entries.
+Reset that module's current scope if the stored list exceeds its limit.
+
+Fast looting runs on an opened loot window only when the native event requests
+auto-loot. It follows your native auto-loot/modifier behavior and an additional
+NemUI override. It does not hide the loot window, confirm binding prompts, delete
+items, or participate in loot rolls. Full-bag/failed loot remains with Blizzard.
+
+### Other tools
+
+- **Resurrection / summons:** independent opt-ins, group-only by default, with an
+  override modifier. Checks run outside combat and battlegrounds/arenas, respect
+  resurrection timers and expired/changed summons, and stop on module disable.
+  Unavailable cases keep the normal game confirmation flow.
+- **Interface conveniences:** optional talking-head hiding, native auto-loot,
+  loot-at-mouse and keeping AFK status while moving. CVar changes restore on
+  disable when still owned. Hiding a talking head dismisses that presentation;
+  disabling the option permits later presentations without replaying old ones.
+- **Crafting-order reagents:** color the native All/Some/None column and add
+  available reagent quantities and reported sources to its tooltip. The native
+  sort/layout stays in place. Missing details say unavailable; no reagent cost
+  valuation, order placement or automatic crafting is performed. Visible cells
+  update after professions loads and pooled rows change, and labels restore on
+  disable unless changed externally.
 
 ## Phase 0.4: objectives and world quests
 
@@ -204,13 +308,15 @@ variable and is written by WoW through its normal save process.
 
 Implemented: core/profile foundation, settings, launcher, viewport panels, optional
 world-view resizing, minimap layout/widgets/zoom, button drawer, quest objective
-tracker and world-quest browser with shared native tracking/map actions.
+tracker and world-quest browser with shared native tracking/map actions, fishing
+sessions, vendor/quest/loot helpers, acceptance and interface conveniences, and
+the native crafting-order reagent enhancement.
 
-Not yet implemented: broader non-quest tracker categories, fishing controls,
-messenger, spell announcements and larger convenience modules. Existing addon
+Not yet implemented: broader non-quest tracker categories, messenger, spell
+announcements and later convenience extensions. Existing addon
 settings and enabled states have not been changed.
 
-**66 Lua 5.1 checks pass.** They cover data and mocked API behavior, not actual
+**90 Lua 5.1 checks pass.** They cover data and mocked API behavior, not actual
 rendering, protected actions, taint or live client restrictions. Follow the
 [in-game checklist](Docs/VALIDATION.md) before treating the build as validated.
 
