@@ -55,6 +55,8 @@ function NemUI:Start()
     if not self.initialized or self.ready then return end
     local ok, err = self.Profiles:RefreshContext()
     if not ok then return end -- Retry on PLAYER_ENTERING_WORLD if identity is not ready.
+    -- Read-only settings remain available if the addon is loaded during combat.
+    self.profile = self.Profiles:Resolve()
     self.ready = true
     if self.Options then self.Options:Initialize() end
     self:ApplyProfile("login")

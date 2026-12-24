@@ -24,9 +24,10 @@ end
 function Methods:After(delay, callback)
     if not self.enabled then error("Create timers from an enabled module.") end
     local timer
+    local generation = self.generation
     timer = C_Timer.NewTimer(delay, function()
         self.timers[timer] = nil
-        if not self.enabled then return end
+        if not self.enabled or self.generation ~= generation then return end
         local ok, err = NemUI:SafeCall(callback, self)
         if not ok then Modules:Fail(self, err) end
     end)
@@ -97,11 +98,12 @@ function Modules:Cleanup(module)
 end
 
 function Modules:Stop(module, reason)
-    if module.enabled and module.OnDisable then
+    local wasEnabled = module.enabled
+    module.enabled = false
+    if wasEnabled and module.OnDisable then
         local ok, err = NemUI:SafeCall(module.OnDisable, module, reason)
         if not ok then NemUI:ReportError(module.id .. " disable", err) end
     end
-    module.enabled = false
     self:Cleanup(module)
     module.status = "disabled"
 end
@@ -112,21 +114,24 @@ function Modules:StopAll(reason)
 end
 
 function Modules:Fail(module, err)
-    self:Stop(module, "error")
-    module.status, module.lastError = "error", tostring(err)
-    -- A failed dependency must not leave its dependants running.
-    for _, id in ipairs(self.order or self.registrationOrder) do
-        local dependant = self.registry[id]
-        if dependant.enabled then
-            for _, dependency in ipairs(dependant.dependencies or {}) do
-                if not self.registry[dependency] or not self.registry[dependency].enabled then
-                    self:Stop(dependant, "dependency-error")
-                    dependant.status = "blocked"
-                    break
-                end
+    -- Find the full dependent chain, then stop children before their resources.
+    local affected = {[module.id] = true}
+    local order = self.order or self.registrationOrder
+    for _, id in ipairs(order) do
+        for _, dependency in ipairs(self.registry[id].dependencies or {}) do
+            if affected[dependency] then affected[id] = true; break end
+        end
+    end
+    for i = #order, 1, -1 do
+        local target = self.registry[order[i]]
+        if affected[target.id] and (target.enabled or target == module) then
+            self:Stop(target, target == module and "error" or "dependency-error")
+            if target ~= module then
+                target.status, target.blockedBy = "blocked", module.id
             end
         end
     end
+    module.status, module.lastError = "error", tostring(err)
     NemUI:ReportError(module.id, err)
     if NemUI.Options then NemUI.Options:Refresh() end
 end
@@ -153,6 +158,7 @@ function Modules:StartAll()
                     if initOK then module.initialized = true else self:Fail(module, err) end
                 end
                 if module.initialized then
+                    module.generation = (module.generation or 0) + 1
                     module.enabled, module.status, module.blockedBy = true, "enabled", nil
                     local enableOK, err = true, nil
                     if module.OnEnable then enableOK, err = NemUI:SafeCall(module.OnEnable, module) end

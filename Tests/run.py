@@ -281,6 +281,76 @@ class CoreChecks(unittest.TestCase):
             assert(#NemUI.errors == 0)
         ''')
 
+    def test_loading_in_combat_keeps_settings_readable_and_delays_modules(self):
+        self.run_lua('Test.combat=true')
+        self.login()
+        self.run_lua('''
+            NemUI.Options:Open()
+            assert(NemUI.profile.general.accent == "violet" and NemUI.pendingApply)
+            assert(not NemUI.Modules.registry.launcher.enabled)
+            assert(not NemUI.Options.accentButtons.teal:IsEnabled())
+            Test.combat=false; Test:Fire("PLAYER_REGEN_ENABLED")
+            assert(NemUI.Modules.registry.launcher.enabled and not NemUI.pendingApply)
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_failure_tears_down_dependants_before_dependencies(self):
+        self.run_lua('''
+            Test.stopped={}
+            NemUI.Modules:Register("base", {defaultEnabled=true,
+                OnEnable=function(self) self:RegisterEvent("BREAK", function() error("fixture") end) end,
+                OnDisable=function() table.insert(Test.stopped,"base") end})
+            NemUI.Modules:Register("child", {defaultEnabled=true, dependencies={"base"},
+                OnDisable=function()
+                    assert(NemUI.Modules.registry.base.enabled)
+                    table.insert(Test.stopped,"child")
+                end})
+            NemUI.Modules:Register("grandchild", {defaultEnabled=true, dependencies={"child"},
+                OnDisable=function() table.insert(Test.stopped,"grandchild") end})
+        ''')
+        self.login()
+        self.run_lua('''
+            Test:Fire("BREAK")
+            assert(table.concat(Test.stopped,",") == "grandchild,child,base")
+            assert(NemUI.Modules.registry.grandchild.status == "blocked")
+            assert(NemUI.Modules.registry.launcher.enabled)
+            assert(#NemUI.errors == 1)
+        ''')
+
+    def test_failed_enable_cleans_partial_resources(self):
+        self.run_lua('''
+            NemUI.Modules:Register("partial", {defaultEnabled=true,
+                OnEnable=function(self)
+                    self:RegisterEvent("PARTIAL", function() Test.leakedEvent=true end)
+                    self:After(2, function() Test.leakedTimer=true end)
+                    self.visible=self:TrackFrame(CreateFrame("Frame"))
+                    self:AddCleanup(function() Test.cleanedPartial=true end)
+                    error("enable fixture")
+                end})
+        ''')
+        self.login()
+        self.run_lua('''
+            local module=NemUI.Modules.registry.partial
+            assert(module.status == "error" and not module.visible:IsShown())
+            assert(Test.cleanedPartial and Test.timers[1].cancelled)
+            Test:Fire("PARTIAL"); Test.timers[1].callback()
+            assert(not Test.leakedEvent and not Test.leakedTimer)
+        ''')
+
+    def test_old_timer_cannot_run_after_a_module_restarts(self):
+        self.run_lua('''
+            NemUI.Modules:Register("timer", {defaultEnabled=true,
+                OnEnable=function(self) self:After(2,function() Test.timerRuns=(Test.timerRuns or 0)+1 end) end})
+        ''')
+        self.login()
+        self.run_lua('''
+            local old=Test.timers[1]
+            assert(NemUI.Profiles:SetGeneral("accent", "gold"))
+            assert(old.cancelled)
+            old.callback(); assert(not Test.timerRuns)
+            Test.timers[2].callback(); assert(Test.timerRuns == 1)
+        ''')
+
 
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0], *remaining], verbosity=2)
