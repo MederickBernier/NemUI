@@ -1,7 +1,11 @@
 ## Interface: 120107
 ## Title: NemUI
-## Notes: Foundation for a modular interface, questing, fishing, and messaging suite.
-## Version: 0.1.0-dev
+## Notes: Modular interface suite with settings, profiles, and independent modules.
+## Version: 0.2.0-dev
 ## SavedVariables: NemUIDB
 
 NemUI.lua
+Core/Utils.lua
+Core/Codec.lua
+Core/Profiles.lua
+Core/Modules.lua

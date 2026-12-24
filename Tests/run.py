@@ -1,0 +1,193 @@
+"""Run NemUI behavioral checks using Lua 5.1 (pip install lupa).
+
+Optional --runtime-path points to an isolated installation of lupa.
+"""
+from pathlib import Path
+import argparse
+import random
+import sys
+import unittest
+
+parser = argparse.ArgumentParser()
+parser.add_argument('--runtime-path')
+args, remaining = parser.parse_known_args()
+if args.runtime_path:
+    sys.path.insert(0, args.runtime_path)
+try:
+    from lupa.lua51 import LuaRuntime
+except ImportError:
+    raise SystemExit('Install lupa or pass --runtime-path to its isolated installation.')
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class CoreChecks(unittest.TestCase):
+    def setUp(self):
+        self.lua = LuaRuntime(unpack_returned_tuples=True)
+        self.lua.execute((ROOT / 'Tests/WoWMock.lua').read_text(encoding='utf-8'))
+        self.ns = self.lua.table()
+        self.lua.globals().NemUI = self.ns
+        self.load = self.lua.eval('function(source, name, namespace) local f = assert(loadstring(source, "@" .. name)); return f("NemUI", namespace) end')
+        manifest = (ROOT / 'NemUI.toc').read_text(encoding='utf-8')
+        self.runtime_files = [line.strip() for line in manifest.splitlines() if line.strip() and not line.startswith('#')]
+        for name in self.runtime_files:
+            self.load((ROOT / name).read_text(encoding='utf-8'), name, self.ns)
+
+    def run_lua(self, code):
+        self.lua.execute(code)
+
+    def login(self):
+        self.run_lua('Test:Login()')
+
+    def test_manifest_and_startup_order(self):
+        self.run_lua('assert(not NemUI.initialized); Test:Fire("ADDON_LOADED", "OtherAddon"); assert(NemUIDB == nil)')
+        self.login()
+        self.run_lua('assert(NemUI.ready); assert(NemUIDB.schemaVersion == 2); assert(NemUI.profile.general.accent == "violet")')
+
+    def test_migration_retains_unknown_data_and_future_schema_is_preserved(self):
+        self.run_lua('NemUIDB = {schemaVersion=1, future={example=42}}')
+        self.login()
+        self.run_lua('assert(NemUIDB.future.example == 42)')
+        self.run_lua('local original = {schemaVersion=999}; NemUIDB=original; local ok=NemUI.Profiles:InitializeDatabase(); assert(not ok); assert(NemUIDB == original)')
+
+    def test_corrupt_profile_is_not_overwritten(self):
+        self.run_lua('NemUIDB={schemaVersion=2, profiles={Default={general={windowScale="bad"}}}}; local before=NemUIDB; Test:Login(); assert(not NemUI.ready); assert(NemUIDB == before)')
+
+    def test_account_character_and_spec_inheritance(self):
+        self.login()
+        self.run_lua('''
+            local p=NemUI.Profiles
+            assert(p:SetGeneral("accent", "teal"))
+            assert(p:SetScope("character")); assert(p:SetGeneral("windowScale", 1.1))
+            assert(p:SetScope("specialization")); assert(p:SetGeneral("accent", "gold"))
+            assert(NemUI.profile.general.accent == "gold" and NemUI.profile.general.windowScale == 1.1)
+            Test.specID=72; Test.specName="Fury"; Test:Fire("PLAYER_SPECIALIZATION_CHANGED", "player")
+            assert(NemUI.profile.general.accent == "teal" and NemUI.profile.general.windowScale == 1.1)
+            Test.specID=71; Test:Fire("PLAYER_SPECIALIZATION_CHANGED", "player")
+            assert(NemUI.profile.general.accent == "gold")
+            assert(p:ResetScope()); assert(NemUI.profile.general.accent == "teal")
+            assert(p:SetScope("account")); assert(NemUI.profile.general.windowScale == 1)
+        ''')
+
+    def test_character_and_named_profile_isolation(self):
+        self.login()
+        self.run_lua('''
+            local p=NemUI.Profiles
+            assert(p:SetScope("character")); assert(p:SetGeneral("accent", "teal"))
+            assert(p:Create("Raid", false)); assert(NemUI.profile.general.accent == "violet")
+            assert(p:Select("Default")); assert(NemUI.profile.general.accent == "teal")
+            Test.name="Maranzya"; NemUI:ApplyProfile("test-character")
+            assert(NemUI.profile.general.accent == "violet")
+            assert(p:Create("Priest", true)); assert(p:SetGeneral("accent", "gold"))
+            Test.name="Neiwa"; NemUI:ApplyProfile("test-character")
+            assert(p.character.profileName == "Default" and NemUI.profile.general.accent == "teal")
+        ''')
+
+    def test_combat_defers_spec_transition_and_rejects_edits(self):
+        self.login()
+        self.run_lua('''
+            local p=NemUI.Profiles
+            assert(p:SetScope("specialization")); assert(p:SetGeneral("accent", "gold"))
+            Test.combat=true; Test.specID=72; Test:Fire("PLAYER_SPECIALIZATION_CHANGED", "player")
+            assert(NemUI.pendingApply and p.context.specID == 71)
+            assert(not p:SetGeneral("accent", "teal")); assert(not p:Create("Combat", true))
+            assert(NemUI.profile.general.accent == "gold")
+            Test.combat=false; Test:Fire("PLAYER_REGEN_ENABLED")
+            assert(not NemUI.pendingApply and p.context.specID == 72)
+            assert(NemUI.profile.general.accent == "violet")
+        ''')
+
+    def test_module_dependency_order_and_cleanup(self):
+        self.run_lua('''
+            Test.order={}
+            NemUI.Modules:Register("child", {defaultEnabled=true, dependencies={"base"},
+                OnEnable=function(self) table.insert(Test.order, "child+") end,
+                OnDisable=function(self) table.insert(Test.order, "child-") end})
+            NemUI.Modules:Register("base", {defaultEnabled=true,
+                OnEnable=function(self)
+                    table.insert(Test.order, "base+")
+                    self:RegisterEvent("TEST_EVENT", function() Test.received=(Test.received or 0)+1 end)
+                    self:After(5, function() Test.timerFired=true end)
+                    if not self.visible then self.visible=self:TrackFrame(CreateFrame("Frame")) end
+                    self.visible:Show()
+                    self:AddCleanup(function() Test.cleaned=true end)
+                end,
+                OnDisable=function(self) table.insert(Test.order, "base-") end})
+        ''')
+        self.login()
+        self.run_lua('''
+            assert(table.concat(Test.order, ",") == "base+,child+")
+            Test:Fire("TEST_EVENT"); assert(Test.received == 1)
+            local timer=Test.timers[1]
+            assert(NemUI.Profiles:SetModuleEnabled("base", false))
+            assert(table.concat(Test.order, ",") == "base+,child+,child-,base-")
+            assert(timer.cancelled and Test.cleaned and not NemUI.Modules.registry.base.visible:IsShown())
+            Test:Fire("TEST_EVENT"); assert(Test.received == 1)
+            timer.callback(); assert(not Test.timerFired)
+            assert(NemUI.Modules.registry.child.status == "blocked")
+        ''')
+
+    def test_module_error_quarantines_dependants(self):
+        self.run_lua('''
+            NemUI.Modules:Register("base", {defaultEnabled=true, OnEnable=function(self)
+                self:RegisterEvent("BROKEN", function() error("fixture failure") end)
+            end})
+            NemUI.Modules:Register("child", {defaultEnabled=true, dependencies={"base"}})
+        ''')
+        self.login()
+        self.run_lua('''
+            Test:Fire("BROKEN")
+            assert(NemUI.Modules.registry.base.status == "error")
+            assert(not NemUI.Modules.registry.child.enabled)
+            assert(#NemUI.errors == 1)
+        ''')
+
+    def test_dependency_cycle_and_missing_dependency(self):
+        self.run_lua('''
+            NemUI.Modules:Register("orphan", {defaultEnabled=true, dependencies={"absent"}})
+        ''')
+        self.login()
+        self.run_lua('assert(NemUI.Modules.registry.orphan.status == "blocked")')
+        self.run_lua('''
+            local a=NemUI.Modules.registry.orphan
+            a.dependencies={"orphan"}
+            NemUI:ApplyProfile("cycle")
+            assert(not a.enabled and #NemUI.errors == 1)
+        ''')
+
+    def test_export_import_is_data_only_and_validates(self):
+        self.login()
+        self.run_lua('''
+            local p=NemUI.Profiles
+            assert(p:SetGeneral("accent", "gold"))
+            local text=assert(p:Export())
+            assert(p:Import("Imported", text)); assert(NemUI.profile.general.accent == "gold")
+            local count=#p:List()
+            assert(not p:Import("Invalid", "return print('never execute')"))
+            local invalid=assert(NemUI.Codec:Encode({format=1,profile={general={windowScale=20},modules={}}}))
+            assert(not p:Import("Invalid", invalid)); assert(#p:List() == count)
+            assert(not p:Create("Imported", true)); assert(not p:Create("|cffbad", false))
+        ''')
+
+    def test_codec_preserves_utf8_false_numbers_and_rejects_bad_inputs(self):
+        self.run_lua('''
+            local c=NemUI.Codec
+            local original={name="Elunarÿa", flag=false, [3]="numeric key", nested={value=-1.25e3}}
+            local encoded=assert(c:Encode(original)); local decoded=assert(c:Decode(encoded))
+            assert(decoded.name == original.name and decoded.flag == false and decoded[3] == "numeric key" and decoded.nested.value == -1250)
+            assert(not c:Decode(encoded .. "garbage")); assert(not c:Decode(encoded:sub(1,-2)))
+            assert(not c:Decode("NEMUI1:t999999:")); assert(not c:Decode("NEMUI1:n1e9999;"))
+            assert(not c:Decode("NEMUI1:t2:s1:ab0s1:ab1")); assert(not c:Decode(string.rep("x",70000)))
+            local cycle={}; cycle.self=cycle; assert(not c:Encode(cycle))
+        ''')
+
+    def test_codec_malformed_input_does_not_escape_validation(self):
+        decode = self.lua.eval('function(s) local ok = pcall(function() NemUI.Codec:Decode(s) end); return ok end')
+        rng = random.Random(24)
+        for _ in range(200):
+            value = 'NEMUI1:' + ''.join(rng.choice('stnb01:;xyz+-') for _ in range(rng.randrange(50)))
+            self.assertTrue(decode(value))
+
+
+if __name__ == '__main__':
+    unittest.main(argv=[sys.argv[0], *remaining], verbosity=2)

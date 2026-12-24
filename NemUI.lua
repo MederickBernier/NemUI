@@ -1,8 +1,10 @@
 local addonName, NemUI = ...
 
 NemUI.name = addonName
-NemUI.version = "0.1.0-dev"
+NemUI.version = "0.2.0-dev"
 NemUI.initialized = false
+NemUI.ready = false
+NemUI.errors = {}
 
 local PREFIX = "|cff9d8bffNemUI|r: "
 
@@ -10,47 +12,106 @@ function NemUI:Print(message)
     print(PREFIX .. message)
 end
 
-function NemUI:Initialize()
-    if self.initialized then
+function NemUI:IsInCombat()
+    return InCombatLockdown and InCombatLockdown() or false
+end
+
+function NemUI:CanEdit()
+    if not self.ready then
+        return false, "NemUI is not ready yet."
+    end
+    if self:IsInCombat() then
+        return false, "Leave combat before changing profiles or module settings."
+    end
+    if self.applying then
+        return false, "Wait for the current profile change to finish."
+    end
+    return true
+end
+
+function NemUI:ApplyProfile(reason)
+    if not self.ready then return end
+    if self:IsInCombat() then
+        self.pendingApply = true
+        if self.Options then self.Options:Refresh() end
         return
     end
+    if self.applying then return end
+    self.applying = true
+    local ok, err = self:SafeCall(function()
+        self.Modules:StopAll(reason or "profile-change")
+        local contextOK, contextError = self.Profiles:RefreshContext()
+        if not contextOK then error(contextError) end
+        self.profile = self.Profiles:Resolve()
+        self.Modules:StartAll()
+    end)
+    self.applying = false
+    self.pendingApply = false
+    if not ok then self:ReportError("profile", err) end
+    if self.Options then self.Options:Refresh() end
+end
 
-    -- SavedVariables are available after this addon's ADDON_LOADED event.
-    if type(NemUIDB) ~= "table" then
-        NemUIDB = {}
-    end
-
-    if NemUIDB.schemaVersion == nil then
-        NemUIDB.schemaVersion = 1
-    end
-
-    self.db = NemUIDB
-    self.initialized = true
+function NemUI:Start()
+    if not self.initialized or self.ready then return end
+    local ok, err = self.Profiles:RefreshContext()
+    if not ok then return end -- Retry on PLAYER_ENTERING_WORLD if identity is not ready.
+    self.ready = true
+    if self.Options then self.Options:Initialize() end
+    self:ApplyProfile("login")
 end
 
 local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("ADDON_LOADED")
+eventFrame:RegisterEvent("PLAYER_LOGIN")
+eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+eventFrame:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")
+eventFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
 eventFrame:SetScript("OnEvent", function(self, event, loadedAddonName)
-    if loadedAddonName ~= addonName then
-        return
+    if event == "ADDON_LOADED" then
+        if loadedAddonName ~= addonName then return end
+        local ok, err = NemUI.Profiles:InitializeDatabase()
+        if not ok then
+            NemUI:ReportError("database", err)
+            self:UnregisterAllEvents()
+            return
+        end
+        NemUI.initialized = true
+        self:UnregisterEvent("ADDON_LOADED")
+        if IsLoggedIn and IsLoggedIn() then NemUI:Start() end
+    elseif event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
+        if not NemUI.ready then NemUI:Start() end
+    elseif event == "PLAYER_SPECIALIZATION_CHANGED" then
+        if loadedAddonName == "player" then NemUI:ApplyProfile("specialization-change") end
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        if NemUI.pendingApply then NemUI:ApplyProfile("after-combat") end
+        if NemUI.Options then NemUI.Options:Refresh() end
     end
-
-    NemUI:Initialize()
-    self:UnregisterEvent("ADDON_LOADED")
 end)
 
 SLASH_NEMUI1 = "/nemui"
 SlashCmdList["NEMUI"] = function(message)
     local command = (message or ""):match("^%s*(%S*)"):lower()
 
-    if command == "" or command == "status" then
-        local state = NemUI.initialized and "loaded" or "waiting to initialize"
-        NemUI:Print("v" .. NemUI.version .. " - " .. state .. ".")
-        NemUI:Print("Foundation only. Feature modules are planned in ROADMAP.md.")
+    if command == "" or command == "settings" then
+        if NemUI.ready and NemUI.Options then
+            NemUI.Options:Toggle()
+        elseif NemUI.ready then
+            NemUI:Print("The core is ready; the settings window is not installed in this build.")
+        else
+            NemUI:Print("Not ready yet. Check Lua errors and /nemui status.")
+        end
+    elseif command == "status" then
+        NemUI:Print("v" .. NemUI.version .. " - " .. (NemUI.ready and "ready" or "not ready") .. ".")
+        if NemUI.ready then
+            NemUI:Print(NemUI.Profiles:GetSummary())
+            local active, total = NemUI.Modules:GetCounts()
+            NemUI:Print(active .. "/" .. total .. " modules active; " .. #NemUI.errors .. " recent errors.")
+            if NemUI.pendingApply then NemUI:Print("Profile update waiting for combat to end.") end
+        end
     elseif command == "version" then
         NemUI:Print("v" .. NemUI.version)
     elseif command == "help" then
-        NemUI:Print("Commands: /nemui, /nemui status, /nemui version, /nemui help.")
+        NemUI:Print("/nemui opens settings. Also: status, version, help.")
     else
         NemUI:Print("Unknown command. Type /nemui help for available commands.")
     end
