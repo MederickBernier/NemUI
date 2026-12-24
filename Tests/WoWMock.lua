@@ -79,6 +79,16 @@ function Frame:GetScale() return self.scale or 1 end
 function Frame:GetEffectiveScale() return (self.scale or 1) * (self.parent and self.parent:GetEffectiveScale() or 1) end
 function Frame:GetParent() return self.parent end
 function Frame:SetParent(parent) self.parent = parent end
+function Frame:GetName() return self.name end
+function Frame:IsProtected() return self.protected == true end
+function Frame:IsForbidden() return self.forbidden == true end
+function Frame:IsObjectType(kind) return self.kind == kind end
+function Frame:GetChildren()
+    local children = {}
+    for _, frame in ipairs(Test.frames) do if frame.parent == self then children[#children + 1] = frame end end
+    return unpack(children)
+end
+function Frame:SetClipsChildren(value) self.clipsChildren = value end
 function Frame:GetAlpha() return self.alpha or 1 end
 function Frame:GetScript(script) return self.scripts[script] end
 function Frame:GetLeft() return self.left or 0 end

@@ -530,6 +530,64 @@ class CoreChecks(unittest.TestCase):
             assert(#NemUI.errors == 0)
         ''')
 
+    def test_drawer_only_collects_supported_buttons_and_restores_them(self):
+        self.run_lua('''
+            Test.icon=CreateFrame("Button","LibDBIcon10_Example",Minimap)
+            Test.icon:SetSize(32,32); Test.icon:SetScale(0.8)
+            Test.icon:SetPoint("CENTER",Minimap,"CENTER",77,22)
+            Test.handler=function() Test.clicked=true end; Test.icon:SetScript("OnClick",Test.handler)
+            Test.protected=CreateFrame("Button","LibDBIcon10_Protected",Minimap); Test.protected.protected=true
+            Test.hidden=CreateFrame("Button","LibDBIcon10_Hidden",Minimap); Test.hidden:Hide()
+            Test.native=CreateFrame("Button","NativeCalendar",Minimap)
+        ''')
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleEnabled("minimap",true))
+            assert(NemUI.Profiles:SetModuleEnabled("buttonDrawer",true))
+            local drawer=NemUI.Modules.registry.buttonDrawer
+            assert(drawer.count == 1 and Test.icon:GetParent() == drawer.drawer)
+            assert(Test.icon:GetScript("OnClick") == Test.handler)
+            assert(Test.protected:GetParent() == Minimap and Test.hidden:GetParent() == Minimap)
+            assert(Test.native:GetParent() == Minimap)
+            drawer.toggle:Click(); assert(drawer.drawer:IsShown())
+            Test.icon:Click(); assert(Test.clicked)
+            assert(NemUI.Profiles:SetModuleEnabled("buttonDrawer",false))
+            local _, relative, _, x, y=Test.icon:GetPoint(1)
+            assert(Test.icon:GetParent() == Minimap and relative == Minimap and x == 77 and y == 22)
+            assert(Test.icon:GetWidth() == 32 and Test.icon:GetScale() == 0.8 and #NemUI.errors == 0)
+        ''')
+
+    def test_drawer_late_buttons_wait_until_after_combat(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleEnabled("minimap",true))
+            assert(NemUI.Profiles:SetModuleEnabled("buttonDrawer",true))
+            Test.combat=true
+            local icon=CreateFrame("Button","LibDBIcon10_Late",Minimap)
+            Test:Fire("ADDON_LOADED","LateAddon")
+            assert(icon:GetParent() == Minimap)
+            Test.combat=false; Test:Fire("PLAYER_REGEN_ENABLED")
+            assert(icon:GetParent() == NemUI.Modules.registry.buttonDrawer.drawer)
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_drawer_edit_mode_and_missing_dependency_release_buttons(self):
+        self.login()
+        self.run_lua('''
+            local icon=CreateFrame("Button","LibDBIcon10_Sample",Minimap)
+            icon:SetPoint("CENTER",Minimap,"CENTER",10,20)
+            assert(NemUI.Profiles:SetModuleEnabled("buttonDrawer",true))
+            assert(NemUI.Modules.registry.buttonDrawer.status == "blocked" and icon:GetParent() == Minimap)
+            assert(NemUI.Profiles:SetModuleEnabled("minimap",true))
+            Test.editMode=true; EventRegistry:TriggerEvent("EditMode.Enter")
+            assert(icon:GetParent() == Minimap)
+            Test.editMode=false; EventRegistry:TriggerEvent("EditMode.Exit")
+            assert(icon:GetParent() == NemUI.Modules.registry.buttonDrawer.drawer)
+            assert(NemUI.Profiles:SetModuleEnabled("minimap",false))
+            assert(icon:GetParent() == Minimap and NemUI.Modules.registry.buttonDrawer.status == "blocked")
+            assert(#NemUI.errors == 0)
+        ''')
+
 
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0], *remaining], verbosity=2)
