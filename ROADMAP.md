@@ -6,7 +6,7 @@ NemUI brings the selected features of HorizonSuite, SunnArt, WorldQuestsList,
 BetterFishing, WhisperMessenger and RSA into one coordinated addon. It is named
 for **N**eiwa, **E**lunarÿa and **M**aranzya.
 
-## Current build: 0.5.0-dev
+## Current build: 0.6.0-dev
 
 - [x] Create the NemUI addon folder and Retail manifest.
 - [x] Add a Lua entry point and private addon namespace for future modules.
@@ -26,17 +26,21 @@ for **N**eiwa, **E**lunarÿa and **M**aranzya.
 - [x] Add manual fishing sessions, secure cast/interact controls and temporary sound settings.
 - [x] Add vendor, quest, loot, acceptance, interface and crafting-order conveniences.
 - [x] Add Tools settings and /nemui fish / tools commands.
-- [x] Execute 90 Lua 5.1 behavioral checks, including delayed transactions and cleanup.
+- [x] Add player/Battle.net conversations, draft composer, contact/history search and unread indicators.
+- [x] Add opt-in per-character history/draft storage, retention and reviewed clearing outside profile exports.
+- [x] Add native-echo send tracking, redacted failures and restricted-chat fallback without suppression/retries.
+- [x] Add Messenger settings and /nemui messages / messenger commands.
+- [x] Execute 120 Lua 5.1 behavioral checks, including simulated reloads and mocked whisper transport.
 - [ ] Verify the current build loads and renders correctly in the actual game on all three characters.
 
-The core, profiles, settings, layout, quest, fishing and convenience modules are implemented.
+The core, profiles, settings, layout, quests, fishing, conveniences and messenger are implemented.
 New modules start disabled. Original addon profiles have not been imported.
-Messenger and announcements are not implemented yet. Broader non-quest
+Spell announcements are not implemented yet. Broader non-quest
 tracker categories remain with Blizzard or existing addons.
 The manifest targets the local client's saved interface version, 120107.
 
-Phases 0.2 through 0.5 have implementation and automated coverage. In-game layout,
-quest, fishing and convenience acceptance remain pending, including secure input
+Phases 0.2 through 0.6 have implementation and automated coverage. In-game layout,
+quest, fishing, convenience and messaging acceptance remain pending, including secure input
 and actual WorldFrame resizing. RSA feasibility
 work remains separate follow-up work.
 See [README.md](README.md), [development notes](Docs/DEVELOPMENT.md) and
@@ -69,12 +73,16 @@ See [README.md](README.md), [development notes](Docs/DEVELOPMENT.md) and
 | Modules/Acceptance.lua / InterfaceTools.lua | Resurrection/summon and interface options. |
 | Modules/CraftingOrders.lua | Native reagent column colors and detail tooltip. |
 | Options/Tools.lua | Fishing and convenience settings. |
+| Core/Messages.lua | Bounded per-character conversation model and separate history storage. |
+| Core/Whispers.lua | Player/Battle.net identities, native event capture and manual send tracking. |
+| Modules/Messenger.lua / MessengerUI.lua | Redacted lifecycle, conversation window and unread notifications. |
+| Options/Messenger.lua | Messenger layout, history privacy and reviewed clearing. |
 | Tests/ | Lua 5.1 behavioral checks with an explicit WoW API mock. |
 | ROADMAP.md | Feature inventory, implementation phases and acceptance criteria. |
 
 For the first in-game check, restart WoW if it was already open when the folder
 was created, check NemUI in the AddOns list, log in and type `/nemui`. The expected
-response opens the settings window. `/nemui status` reports version 0.5.0-dev,
+response opens the settings window. `/nemui status` reports version 0.6.0-dev,
 active profile and module status. There is no automatic startup message.
 Reload and run `/nemui status` again;
 check for errors with the existing BugGrabber/BugSack tools.
@@ -104,7 +112,7 @@ are called out explicitly.
 ### Core, settings and profiles
 
 - [x] Central module registry with dependency ordering, enable/disable, error isolation and cleanup.
-- [x] Settings window with Overview, Modules, Profiles, Viewport, Minimap, Quests and Tools pages.
+- [x] Settings window with Overview, Modules, Profiles, Viewport, Minimap, Quests, Tools and Messenger pages.
 - [ ] Searchable settings as the number of options grows.
 - [x] Named base profiles with account, character and specialization scopes.
 - [x] Copy, export, import and reset profiles; reset individual modules by scope.
@@ -195,15 +203,16 @@ promising identical behavior to the original addon.
 
 ### Messenger: WhisperMessenger-style features
 
-- [ ] Conversation window with contacts, conversation search and unread badges.
-- [ ] Incoming and outgoing player and Battle.net whispers where available.
-- [ ] Saved history, drafts, timestamps and configurable retention.
-- [ ] Clear-history controls and an option to disable persistent message history.
-- [ ] Notifications and optional sound choices using available game/media assets.
-- [ ] Configurable opening behavior and combat visibility.
-- [ ] Clickable links and normal chat reply integration where permitted.
-- [ ] Fall back to Blizzard chat when addon handling is restricted; verify that
-  normal handling resumes afterward without lost or duplicate messages.
+- [x] Conversation window, paged contacts, literal contact/history search and unread badges.
+- [x] Incoming/outgoing player and Battle.net events with current identity resolution.
+- [x] Per-contact drafts, timestamps, opt-in saved history/drafts and bounded retention.
+- [x] Reviewed per-conversation/current-character clearing and a persistent-history off switch.
+- [x] Count-only notifications and an optional existing game whisper sound.
+- [x] Optional incoming auto-open, header/layout controls and combat visibility.
+- [x] Native standard-link opening and native composer integration without sending a draft.
+- [x] Preserve native whisper handling during restrictions; skip inaccessible data without replay.
+- [x] Mock normal resumption and duplicate-line prevention; native handling remains active.
+- [ ] Verify player/Battle.net send/receive, restriction transitions and links in the client.
 - [ ] Later optional pins, nicknames, notes, mutes and message-request filtering.
 - [ ] Later typing indicators, receipts and reactions only after explicitly
   designing and checking interoperability with other addon clients.
@@ -266,7 +275,7 @@ after its stated behavior is implemented and the relevant game checks have passe
 | 0.3: Layout | Viewport panels, minimap/widgets/zoom, drawer and dedicated settings implemented; 41 checks pass. | Live move/resize/disable/restore acceptance across combat, UI scaling and loading screens remains pending. |
 | 0.4: Objectives and world quests | Shared quest model, quest tracker, world-quest browser, map actions and settings implemented; 66 checks pass overall. | Live selection/tracking stays consistent as zones, quest state and rewards change; native content/restoration is verified. |
 | 0.5: Fishing and conveniences | Fishing, vendor/quest/loot, acceptance, interface and reagent tools plus settings implemented; 90 checks pass overall. | Live secure input, transactions, exclusions, modifier behavior and restoration are verified before existing addons are retired. |
-| 0.6: Messenger | Conversations, player/Battle.net handling, history and notifications. | Deliberate message checks pass, privacy controls work and restricted-chat fallback avoids message loss/duplication. |
+| 0.6: Messenger | Conversation window, player/Battle.net transport, privacy/retention, drafts, notifications and settings implemented; 120 checks pass overall with mocked sends only. | Deliberate live send/receive, privacy/reload, links and restriction transitions pass; native handling remains intact. |
 | 0.7: Announcements | Templates, contexts and supported class-specific announcements. | Selected spells/channels work in actual supported contexts; unavailable cases are clearly identified. |
 | 0.8: Presentation | Notifications, optional tooltips/loot styling, polish and migration tooling. | A consistent visual system and repeatable imports work without overwriting original settings. |
 | 0.9: Character validation | Neiwa, Elunarÿa and Maranzya comparisons, compatibility checks and cleanup. | Required workflows match the agreed scope and no unresolved blocking errors remain. |

@@ -3,8 +3,8 @@
 Your interface. Your way.
 
 NemUI is a modular Retail WoW interface suite named for Neiwa, Elunarÿa and
-Maranzya. Version **0.5.0-dev** provides the core, profiles, layout, quest tools,
-fishing controls and independent convenience modules.
+Maranzya. Version **0.6.0-dev** provides the core, profiles, layout, quest tools,
+fishing, conveniences and an optional whisper messenger.
 
 ## Open settings
 
@@ -19,12 +19,14 @@ button or **Options > AddOns > NemUI > Open NemUI**.
 | `/nemui tracker` | Open tracker settings. |
 | `/nemui tools` | Open fishing and convenience settings. |
 | `/nemui fish` | Start/end a fishing session; open settings if the module is disabled. |
+| `/nemui messages` or `/nemui messenger` | Toggle conversations; open Messenger settings if disabled. |
 | `/nemui status` | Print readiness, current profile/scope and module/error counts. |
 | `/nemui version` | Print the development version. |
 | `/nemui help` | List commands. |
 
 The minimap button opens settings on left-click, reports status on right-click,
-and can be dragged around the minimap. Disable it on the Modules page if desired;
+and opens the messenger on Shift-left. Its unread badge appears while Messenger
+is enabled. Drag to reposition. Disable the launcher on Modules if desired;
 the slash command and native settings entry remain available.
 
 ## Settings
@@ -37,9 +39,95 @@ the slash command and native settings entry remain available.
 - **Minimap:** configure map layout, information widgets, zoom and button collection.
 - **Quests:** configure tracker layout/behavior and world-quest list layout.
 - **Tools:** Fishing, Vendor, Quests / loot, and Other tools sections.
+- **Messenger:** window layout, opening/notification behavior and history privacy.
 
 The window is draggable by its header and closes with Escape. It scales down to
 fit the screen when necessary. Its position is session-only in this build.
+
+## Phase 0.6: whisper messenger
+
+Restart WoW after adding the new runtime files. Open `/nemui`, choose
+**Messenger**, and enable **Whisper messenger**. It starts disabled. Configure
+window layout and **Privacy and behavior** first if desired. WhisperMessenger
+or WIM must release their whisper handling and the client must reload before
+NemUI's module can activate. NemUI does not change their settings or enabled states.
+
+### Conversations and drafts
+
+Use `/nemui messages`, `/nemui messenger`, Shift-left on NemUI's minimap launcher,
+or the settings **Open / close conversations** button. The window starts closed;
+automatic opening is optional. Search matches contact names and captured message
+text literally. Contacts include recent conversations and, optionally, current
+Warcraft/Battle.net friends. They are paged to fit the window; unread contacts
+come first. **New chat** accepts a character name, `Name-Realm`, or the exact
+BattleTag of a current friend. Character names are realm-qualified; Battle.net
+contacts use BattleTags rather than saved session IDs or Real ID names.
+
+Each conversation has its own draft. Send or Enter submits the selected draft,
+up to 255 bytes on one line. Turn off Enter-to-send to require the button. NemUI
+does not split, queue or retry messages. Outgoing history is added only when the
+game reports an outgoing whisper event; submission alone does not create a sent
+message. An observed matching echo clears only an unchanged draft. If no echo
+arrives within eight seconds, the draft stays and feedback asks you to check
+Blizzard chat before trying again. This is not a recipient delivery/read receipt.
+Disabling/reapplying the module ends pending waits and keeps unconfirmed drafts.
+
+Incoming messages do not take keyboard focus or replace a conversation you are
+currently viewing. Optional auto-open selects an incoming conversation only while
+the window is hidden and outside combat. When reading older messages, incoming
+messages keep your scroll position and unread count until you reach the bottom
+or use **Mark read**. Count-only unread notices contain no message preview; an
+extra built-in whisper sound is optional and off by default. Native sounds remain
+under the game's own settings.
+
+The header is draggable unless locked. Size, message font, percentage position,
+panel-aware bounds, timestamps and combat hiding use the current profile scope.
+The default hides the window/notice in combat; capture continues only if the
+game exposes accessible whisper data. With combat hiding off, drafts can be
+edited, but send through Blizzard chat during combat. Escape closes the window.
+Standard item/spell/quest/achievement/currency links open through native controls;
+addon-defined or unsupported link actions are not executed. Inline texture/atlas
+markup is omitted from NemUI's rendered history.
+
+### Saved history and privacy
+
+**History and drafts are session-only by default.** Saving history and additionally
+saving drafts are separate opt-ins. Preferences follow profile scopes; message
+history belongs to the current character and is never included in profile exports.
+The separate `NemUIChatDB` saved variable shares NemUI's normal WoW SavedVariables
+file; it contains ordinary Lua data, not encrypted storage. WoW writes saved data
+through its normal reload/logout process.
+
+Retention is 1–90 days, with 20–200 messages per contact. The store is bounded to
+50 conversations and 256 KiB of message text per character. Old messages are
+removed first; conversations with drafts are protected from contact eviction
+where possible. Incoming bodies over 2 KiB or unavailable/unsupported identities
+remain in native chat without being captured by NemUI.
+
+Turning saved history off removes this character's saved copy, even with the
+module disabled, while keeping existing session conversations in memory.
+Retention/draft privacy is applied on login/profile changes and saves. **Clear
+chat** removes one conversation and its draft after review; the settings clear
+control removes all NemUI messages/drafts for this character. New arrivals require
+reviewing again. Other characters, Blizzard chat, other addons' history, and
+external/backed-up files are not cleared. Invalid/newer history formats are
+retained and block only Messenger, leaving the core and native chat available.
+
+### Native chat and restrictions
+
+Blizzard whisper handling, reply bindings and chat windows remain active; NemUI
+does not install a filter to suppress them. **Blizzard reply** opens the native
+composer without copying or sending a draft. In restricted contexts, use native
+chat/reply controls. NemUI skips restricted/secret payloads, known ignored players
+and censored incoming lines; it does not buffer, inspect native history for gaps,
+or replay inaccessible messages when restrictions end. Future accessible whispers
+resume normally. Custom third-party chat filters are not rerun by NemUI.
+
+Native echoes are deduplicated by line ID, not by message text, so deliberately
+repeated messages remain separate. Current Battle.net IDs are resolved again at
+send time rather than restored from history. API failures produce generic feedback
+without putting message contents, drafts or sender payloads into NemUI diagnostics.
+No live whispers were sent during automated development checks.
 
 ## Phase 0.5: fishing and convenience tools
 
@@ -310,13 +398,13 @@ Implemented: core/profile foundation, settings, launcher, viewport panels, optio
 world-view resizing, minimap layout/widgets/zoom, button drawer, quest objective
 tracker and world-quest browser with shared native tracking/map actions, fishing
 sessions, vendor/quest/loot helpers, acceptance and interface conveniences, and
-the native crafting-order reagent enhancement.
+the native crafting-order reagent enhancement, and the whisper messenger.
 
-Not yet implemented: broader non-quest tracker categories, messenger, spell
+Not yet implemented: broader non-quest tracker categories, spell
 announcements and later convenience extensions. Existing addon
 settings and enabled states have not been changed.
 
-**90 Lua 5.1 checks pass.** They cover data and mocked API behavior, not actual
+**120 Lua 5.1 checks pass.** They cover data and mocked API behavior, not actual
 rendering, protected actions, taint or live client restrictions. Follow the
 [in-game checklist](Docs/VALIDATION.md) before treating the build as validated.
 

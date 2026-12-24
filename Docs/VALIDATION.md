@@ -1,8 +1,8 @@
-# Phase 0.5 validation (including core/layout/quest regressions)
+# Phase 0.6 validation (including core/layout/quest/tool regressions)
 
 ## Automated results
 
-90 Lua 5.1 checks pass for phase 0.5. All runtime files were loaded from
+120 Lua 5.1 checks pass for phase 0.6. All runtime files were loaded from
 the manifest by the harness. Profile input fuzz checks use 200 deterministic
 malformed strings. Git whitespace checks passed.
 
@@ -46,6 +46,19 @@ invalid keys and conflicting ownership. Settings/scoped-ID replacement, profile
 inheritance/export without live session data, late professions loading, pooled
 reagent cells, external labels and restoration are covered.
 
+Messenger coverage includes separate per-character data, realm/BattleTag identity,
+retention/contact/message/byte limits, literal history search, unread state,
+opt-in draft saving, privacy changes while inactive, invalid/newer data retention,
+profile export exclusion and simulated reload. Native transport uses mocked APIs
+only: line-ID deduplication, repeated real messages, current BN IDs, synchronous
+echoes, unchanged/new draft handling, unconfirmed timeouts, no retries, failed
+sends, redacted exceptions, restriction/secret/ignored/censored skips, normal
+resumption, missing APIs and conflicting managers. UI checks include draft
+switching, Enter submission, notification/badge/sound opt-in, focus preservation,
+auto-open, scrolled unread history, native composer opening, standard-link allow
+list, texture stripping, combat/layout suspension, reviewed clearing and partial
+window failure cleanup. No live whispers were sent by the harness.
+
 These are behavioral checks using a WoW API mock. No in-game validation has been
 performed by the development harness.
 
@@ -55,7 +68,7 @@ performed by the development harness.
   NemUI is available and enabled in the AddOns list.
 - [ ] Log in and run `/nemui status`. Verify readiness, the character/spec label,
   current profile and one active launcher module without new Lua errors.
-- [ ] Open `/nemui`, navigate all seven pages, the three Quests and four Tools sections, move the window and close with
+- [ ] Open `/nemui`, navigate all eight pages and the Quests, Tools and Messenger sections, move the window and close with
   Escape. Check that text and controls fit at the actual display/UI scale.
 - [ ] Change accent and scale; verify the launcher and settings styling update.
 - [ ] Open NemUI through the native AddOns settings entry.
@@ -232,6 +245,78 @@ performed by the development harness.
   reload across all tool settings. Sessions must not export or restart automatically.
 - [ ] Review BugSack, blocked-action/taint messages and client performance on Neiwa,
   Elunarÿa and Maranzya before retiring the corresponding existing addons.
+
+## Live messenger acceptance
+
+Use deliberate manual messages with a willing recipient. Automated checks must
+continue using fixtures/mocks; do not send test whispers through tools.
+
+- [ ] Restart WoW for the new runtime/SavedVariables entries. With Messenger off,
+  `/nemui messages` should open settings without sending or enabling anything.
+- [ ] With WhisperMessenger or WIM loaded, check the blocked reason without
+  changing that addon's settings. After manually releasing ownership/reloading,
+  enable NemUI Messenger and confirm its window starts closed.
+- [ ] Test `/nemui messages`, `/nemui messenger`, Shift-left launcher, the unread
+  notice and settings opener. Escape/X should preserve an intentionally closed
+  window across ordinary layout refreshes.
+- [ ] Check real rendering at your resolution/UI scale: header dragging/lock,
+  width/height/font, contact pages, search, compose line, status and footer.
+  Check panel-aware bounds, Alt+Z, cinematics and Blizzard Edit Mode.
+- [ ] Test player whispers both directions, including native chat-originated
+  outgoing messages. Compare exact native events with NemUI history; the native
+  chat/reply bindings/windows must continue to work.
+- [ ] Test Name and Name-Realm, including same-named characters on two realms.
+  Verify the displayed and actual recipient before sending.
+- [ ] Test current BN friend selection and exact BattleTag entry, receive/send
+  and native composer opening. Reconnect/relog/change friend game presence to
+  verify no saved session ID is used to send to a different contact.
+- [ ] Switch conversations while drafting. New messages and optional auto-open
+  must not take editor focus or replace an already open conversation/draft.
+- [ ] Click Send and press Enter separately. Check empty, multiline and over-limit
+  input, native throttling/failures/offline feedback, and the pending-send control.
+  No history entry should claim success solely from API submission.
+- [ ] Confirm a matching native inform adds one outgoing line and clears only
+  the unchanged submitted draft. Edit the draft while waiting and confirm the
+  new draft survives. No automatic retry should occur after eight seconds.
+- [ ] Reapply a profile or disable the module during an unconfirmed send. The
+  draft should remain with native-chat feedback and no repeated submission.
+- [ ] Send the same text twice deliberately and compare with a repeated native
+  line/event. Different line IDs should remain distinct; a duplicate ID should
+  not add a second NemUI line/unread count.
+- [ ] Test contact-name and captured-text search literally, contact paging and
+  unread ordering. Scroll into old history, receive a whisper, and verify the
+  reading position/unread count survives until bottom/Mark read.
+- [ ] Check count-only notice and minimap badge with the window hidden, notice
+  opt-out and optional existing game sound. No message preview should appear in
+  the notice, and native game sound preferences must remain unchanged.
+- [ ] Check timestamps and supported native links; unsupported addon/URL actions
+  must not execute through NemUI. Test item links with modifiers and long text
+  against actual native widget behavior.
+- [ ] Check combat hiding on/off. Draft editing may remain available with hiding
+  off, but sending must fall back to native chat. Geometry updates should defer
+  until combat ends without blocked actions or taint.
+- [ ] In relevant restricted contexts, compare native whisper handling and the
+  NemUI status. NemUI must skip inaccessible payloads without a secret-value
+  error, hidden queue, replay or attempted recovery from native message history.
+  Future accessible messages should resume after restrictions end.
+- [ ] Verify native ignored-player/censored-message behavior. Check any custom
+  chat-filter interactions explicitly; NemUI does not rerun third-party filters.
+- [ ] With default history/draft saving off, reload and confirm session text is
+  not restored. Opt into saved history, then saved drafts separately, and verify
+  normal reload/logout persistence and per-character separation.
+- [ ] Change retention/count settings, turn saved history off while the module
+  is on/off, and verify the current saved copy is removed while session text can
+  remain. Inspect only your own data when checking file write timing/backups.
+- [ ] Export/import profiles and verify settings transfer without message text,
+  drafts, saved account IDs or Real ID account names.
+- [ ] Review and confirm Clear chat, then whole-character clearing from settings.
+  New arrivals should require review again; pending sends must be checked first.
+  Other characters, profiles and native chat should remain unchanged.
+- [ ] Disable Messenger and confirm owned windows, notices, badge, events and
+  timers stop. Do not disable native chat or other addons as part of cleanup.
+- [ ] Review BugSack/taint reports without placing message bodies, drafts or raw
+  chat/API error payloads into diagnostic output. Repeat acceptance on Neiwa,
+  Elunarÿa and Maranzya before retiring the existing messenger.
 
 ## Remaining announcement feasibility work
 

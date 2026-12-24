@@ -309,6 +309,77 @@ second while the professions window is shown. Later external label changes
 yield until a native Populate; teardown restores still-owned labels and closes
 owned tooltips. No order requests, claims, placements or crafts are automated.
 
+## Messenger data and transport
+
+Core/Messages.lua owns per-character session models. `Messages:Open(key, options)`
+validates the separate NemUIChatDB schema 1, copies supported saved fields into
+the session model, applies retention and persists only opted-in data. Preferences
+remain in NemUIDB schema 2; no chat content enters profile exports. The model has
+realm-qualified player keys and BattleTag keys, messages with direction/time,
+unread state and a per-conversation draft. Live Battle.net account IDs and account
+names are neither saved nor used as persistent identity.
+
+```text
+NemUIChatDB
+  schemaVersion = 1
+  characters[characterKey]
+    conversations[stableKey]
+      kind, target, messages[{text, direction, at}], unread
+      draft  # Only when history and draft saving are both enabled.
+```
+
+Messages are session-only by default. Turning off saved history removes the
+current character's saved copy while retaining its in-memory model. Bootstrap
+`ApplyPrivacy` applies that choice, retention and draft preferences even when the
+Messenger module is off. Unknown/newer or invalid chat data is retained and blocks
+only Messenger; it does not replace the main settings database or stop native chat.
+Clear controls target one conversation or the current character, review the
+action and recheck arrivals/context. They do not clear another character, native
+chat logs, other addons or external backups. WoW's normal SavedVariables write
+timing applies; the separate variable is not a separate encrypted file.
+
+The store accepts at most 50 conversations, 200 messages/contact, 2 KiB/message
+and 256 KiB of message text/character. Effective options further restrict count
+and age. Contact eviction prefers records without drafts; draft size is capped
+at 255 bytes. Saved input validation checks identity, contiguous message arrays,
+timestamps, lengths and unread bounds before applying it. Message IDs are local
+session sequence numbers; native line-ID deduplication is separate and not saved.
+
+Core/Whispers.lua subscribes through the module to the four native player/BN
+whisper and inform events. It first checks InChatMessagingLockdown and secret
+values, then resolves accessible identities, native ignored/censored state and
+line-ID deduplication. Its seen-ID ring is capped at 512. It does not register
+native message filters or suppress/replace chat windows, inspect native logs for
+missed text, replay restricted payloads, or run third-party filters again.
+
+Send is called only from deliberate composer actions. It accepts one 1–255-byte
+line, checks restrictions/combat/identity, resolves current BN IDs, rate-limits
+submission and calls C_ChatInfo.SendChatMessage or C_BattleNet.SendWhisper under
+pcall. An exception's text is discarded. Submission creates runtime pending
+state, not an optimistic history entry. Only native inform events append outgoing
+history; matching echoes clear an unchanged draft. The eight-second timeout never
+retries and does not imply delivery. Reapplication/disable ends pending waits,
+retains the draft and asks the user to check native chat. Synchronous echoes are
+handled because pending state exists before the API call.
+
+Modules/Messenger.lua wraps payload-bearing handlers in a redacting Guard before
+the generic framework can log an exception. Error cleanup uses fixed messages,
+including partial UI failure and recursive cleanup protection. Runtime pending
+text, chat event payloads and drafts must never be included in diagnostics or
+sent by automated development checks. Native composer integration opens a tell
+target only; it does not transfer or send a draft. Native reply bindings remain
+untouched.
+
+MessengerUI.lua provides the owned window, paged contacts/search, scrolling log,
+draft editor and count-only notice/badge. It uses shared layout bounds, suspends
+on UI/cinematic/Edit Mode transitions, and supports optional combat hiding.
+Incoming messages never focus the editor or replace an open conversation. Scroll
+offset/read state survives new lines while reading older history. Only a standard
+native read-only link allow list reaches SetItemRef; inline texture/atlas markup
+is stripped for rendering. The UI does not change the stored/captured body.
+Callbacks, UI events and render paths use the redacting Guard. Options/Messenger.lua
+owns layout, privacy, notification behavior and reviewed whole-character clearing.
+
 ## Run development checks
 
 Install the development-only `lupa` package, then run from the addon repository:
@@ -326,7 +397,7 @@ python Tests/run.py --runtime-path C:/path/to/dev-tools
 
 The harness explicitly uses `lupa.lua51`. It loads actual runtime files from the
 manifest and exercises them with Tests/WoWMock.lua, Tests/QuestMock.lua and
-Tests/ToolsMock.lua. No test file
+Tests/ToolsMock.lua and Tests/MessengerMock.lua. No test file
 is loaded by WoW. The checks cover lifecycle/error cleanup, dependency handling,
 inheritance/isolation, import validation, simulated reloads, settings actions,
 combat deferral, startup during combat, absent specializations, viewport geometry,
@@ -334,9 +405,15 @@ minimap metadata/zoom/restoration and conservative button collection. Quest chec
 cover watch/selection consistency, filters/sorting/pagination, delayed metadata,
 expiration, bounded scans, subscriber cleanup, map/waypoint guards, profile scopes,
 read-only combat data, settings actions and native tracker restoration. There are
-90 passing checks in phase 0.5, including tool profile scopes/exports, secure
+120 passing checks in phase 0.6, including tool profile scopes/exports, secure
 handler snippets, manual cast/double-click behavior, channel/key/CVar restoration,
 delayed vendor transactions, exclusions, acceptance/loot guards and native cell reuse.
+Messenger checks cover bounded storage/retention, character separation, profile
+export privacy, draft protection, simulated reloads, current BN IDs, native echoes,
+send failure/redaction, no automatic retries, restricted/secret/ignored/censored
+events, native composer opening, unread/scroll/focus behavior, layout/combat,
+reviewed clearing and partial initialization cleanup. All sends are mocked; no
+test calls the user's live game chat or messages another person.
 
 The mock does not prove actual frame rendering, protected-action behavior,
 Blizzard template availability or compatibility with other addons. Those require
@@ -362,3 +439,6 @@ the [live checklist](VALIDATION.md).
 - [Native gossip API](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_APIDocumentationGenerated/GossipInfoDocumentation.lua)
 - [Native summon API](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_APIDocumentationGenerated/SummonInfoDocumentation.lua)
 - [Native crafting-order reagent cells](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_ProfessionsTemplates/Blizzard_ProfessionsTemplates.lua)
+- [Current chat APIs and whisper event fields](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_APIDocumentationGenerated/ChatInfoDocumentation.lua)
+- [Current Battle.net APIs and stable account metadata](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_APIDocumentationGenerated/BattleNetDocumentation.lua)
+- [Native tell composer utilities](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_ChatFrameBase/Shared/ChatFrameUtil.lua)
