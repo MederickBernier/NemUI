@@ -119,6 +119,7 @@ function Frame:GetFont() return "Fonts/FRIZQT__.TTF", 12, "" end
 function Frame:SetTextInsets(...) self.insets = {...} end
 function Frame:SetFocus() self.focus = true end
 function Frame:ClearFocus() self.focus = false end
+function Frame:HasFocus() return self.focus == true end
 function Frame:HighlightText() self.highlighted = true end
 function Frame:SetScrollChild(child) self.scrollChild = child end
 function Frame:SetChecked(value) self.checked = value end

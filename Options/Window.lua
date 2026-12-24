@@ -26,6 +26,9 @@ local function surface(parent, width, height, x, y)
     return frame
 end
 
+function Options:Text(...) return text(...) end
+function Options:Surface(...) return surface(...) end
+
 function Options:GetTheme()
     local key = NemUI.profile and NemUI.profile.general.accent
     return NemUI.themes[key] or NemUI.themes.violet
@@ -116,7 +119,7 @@ function Options:BuildOverview(page)
         return NemUI.Profiles:SetGeneral("windowScale", math.min(1.25, math.floor((NemUI.profile.general.windowScale + 0.05) * 100 + 0.5) / 100))
     end, true)
     text(page, "Appearance changes use the editing scope shown above. Window scale fits your screen automatically.", 0, -364, 680)
-    text(page, "The tracker, viewport, world quests, fishing, messenger and announcement modules are planned in the roadmap. They are not active in this build.", 0, -424, 680)
+    text(page, "Viewport and Minimap have dedicated pages. New layout modules start off; enable them when ready. Tracker, world quests, fishing, messenger and announcements follow later.", 0, -424, 680)
 end
 
 function Options:BuildModules(page)
@@ -301,7 +304,7 @@ function Options:BuildWindow()
     self.contextLabel = text(window, "", 220, -78, 720, "GameFontHighlightSmall")
     self.scopeHeader = text(window, "", 220, -100, 720, "GameFontNormal")
     local sidebar = surface(window, 176, 474, 20, -78)
-    local tabs = {{"overview", "Overview"}, {"modules", "Modules"}, {"profiles", "Profiles"}}
+    local tabs = {{"overview", "Overview"}, {"modules", "Modules"}, {"profiles", "Profiles"}, {"viewport", "Viewport"}, {"minimap", "Minimap"}}
     for i, tab in ipairs(tabs) do
         local key = tab[1]
         self.navigation[key] = self:Button(sidebar, tab[2], 10, -12 - (i - 1) * 44, 156, function() self:ShowPage(key) end)
@@ -310,11 +313,13 @@ function Options:BuildWindow()
         page:SetSize(710, 475)
         self.pages[key] = page
     end
-    text(sidebar, "DEVELOPMENT BUILD\n\nv" .. NemUI.version .. "\n\nCore and profiles\nare available.\n\nFeature modules\narrive in later phases.", 14, -254, 146, "GameFontHighlightSmall")
+    text(sidebar, "DEVELOPMENT BUILD\n\nv" .. NemUI.version .. "\n\nCore, profiles,\nviewport panels\nand minimap.\n\nLive validation\nis still pending.", 14, -254, 146, "GameFontHighlightSmall")
     self.feedback = text(window, "", 220, -620, 710, "GameFontHighlightSmall")
     self:BuildOverview(self.pages.overview)
     self:BuildModules(self.pages.modules)
     self:BuildProfiles(self.pages.profiles)
+    self:BuildViewport(self.pages.viewport)
+    self:BuildMinimap(self.pages.minimap)
     self:ShowPage("overview")
 end
 
@@ -374,8 +379,9 @@ function Options:Refresh()
     for id, row in pairs(self.moduleRows) do
         local module = NemUI.Modules.registry[id]
         row.switch:SetChecked(NemUI.profile.modules[id].enabled)
-        row.status:SetText("Status: " .. module.status .. (module.status == "blocked" and (" (requires " .. tostring(module.blockedBy) .. ")") or ""))
+        row.status:SetText("Status: " .. module.status .. (module.status == "blocked" and (" - " .. tostring(module.blockedBy)) or ""))
     end
+    self:RefreshLayoutOptions()
     if self.confirm then self.confirm:Hide() end
 end
 

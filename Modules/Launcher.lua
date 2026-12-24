@@ -1,5 +1,17 @@
 local _, NemUI = ...
 
+local function offset(angle)
+    local radius = math.max(Minimap:GetWidth(), Minimap:GetHeight()) / 2 + 7
+    local radians = math.rad(angle)
+    local x, y = math.cos(radians), math.sin(radians)
+    local shape = GetMinimapShape and GetMinimapShape() or "ROUND"
+    if shape == "SQUARE" then
+        local stretch = math.max(math.abs(x), math.abs(y))
+        x, y = x / stretch, y / stretch
+    end
+    return x * radius, y * radius
+end
+
 NemUI.Modules:Register("launcher", {
     title = "Minimap launcher",
     description = "Open NemUI from the minimap. Drag to reposition; right-click for status.",
@@ -16,16 +28,8 @@ NemUI.Modules:Register("launcher", {
 
     Position = function(self)
         local angle = self:GetOptions().angle
-        local radians = math.rad(angle)
-        local radius = math.max(Minimap:GetWidth(), Minimap:GetHeight()) / 2 + 7
         self.button:ClearAllPoints()
-        local x, y = math.cos(radians), math.sin(radians)
-        local shape = GetMinimapShape and GetMinimapShape() or "ROUND"
-        if shape == "SQUARE" then
-            local stretch = math.max(math.abs(x), math.abs(y))
-            x, y = x / stretch, y / stretch
-        end
-        self.button:SetPoint("CENTER", Minimap, "CENTER", x * radius, y * radius)
+        self.button:SetPoint("CENTER", Minimap, "CENTER", offset(angle))
     end,
 
     OnInitialize = function(self)
@@ -63,10 +67,8 @@ NemUI.Modules:Register("launcher", {
                 local scale = Minimap:GetEffectiveScale()
                 local atan2 = math.atan2 or function(dy, dx) return math.atan(dy, dx) end
                 self.dragAngle = math.deg(atan2(y / scale - cy, x / scale - cx))
-                local radius = math.max(Minimap:GetWidth(), Minimap:GetHeight()) / 2 + 7
-                local radians = math.rad(self.dragAngle)
                 frame:ClearAllPoints()
-                frame:SetPoint("CENTER", Minimap, "CENTER", math.cos(radians) * radius, math.sin(radians) * radius)
+                frame:SetPoint("CENTER", Minimap, "CENTER", offset(self.dragAngle))
             end)
         end)
         button:SetScript("OnDragStop", function(frame)

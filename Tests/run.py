@@ -588,6 +588,63 @@ class CoreChecks(unittest.TestCase):
             assert(#NemUI.errors == 0)
         ''')
 
+    def test_layout_settings_pages_apply_profile_scoped_controls(self):
+        self.login()
+        self.run_lua('''
+            local o=NemUI.Options
+            o:Open(); o.navigation.viewport:Click()
+            assert(o.pages.viewport:IsShown() and o.selectedPanel == "bottom")
+            o.viewportEnabled:Click()
+            assert(NemUI.Modules.registry.viewport.enabled)
+            o.layoutSteppers.panelSize.plus:Click()
+            assert(NemUI.profile.modules.viewport.options.bottom.size == 13)
+            o.panelButtons.top:Click(); o.layoutSteppers.panelSize.plus:Click()
+            assert(NemUI.profile.modules.viewport.options.top.size == 1)
+            assert(NemUI.profile.modules.viewport.options.bottom.size == 13)
+            o.navigation.minimap:Click(); o.minimapEnabled:Click(); o.shapeButtons.SQUARE:Click()
+            o.layoutSteppers.mapSize.plus:Click()
+            assert(NemUI.profile.modules.minimap.options.size == 200 and GetMinimapShape() == "SQUARE")
+            assert(o.shapeButtons.SQUARE.selected and not o.shapeButtons.ROUND.selected)
+            assert(o.shapeButtons.SQUARE.backdropColor[1] > 0.1 and o.shapeButtons.ROUND.backdropColor[1] == 0.1)
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_square_launcher_drag_uses_the_same_edge_projection(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleOption("minimap","shape","SQUARE"))
+            assert(NemUI.Profiles:SetModuleEnabled("minimap",true))
+            local button=NemUI.Modules.registry.launcher.button
+            button.scripts.OnDragStart(button)
+            button.scripts.OnUpdate(button,0.1)
+            local _,_,_,x,y=button:GetPoint(1)
+            assert(math.abs(x-y) < 0.001 and math.abs(x) > 80)
+            button.scripts.OnDragStop(button)
+            assert(button.scripts.OnUpdate == nil and #NemUI.errors == 0)
+        ''')
+
+    def test_panel_color_and_texture_settings_validate_without_losing_data(self):
+        self.login()
+        self.run_lua('''
+            local o=NemUI.Options
+            o:Open(); o:ShowPage("viewport")
+            local applyColor, applyTexture
+            for _, frame in ipairs(Test.frames) do
+                if frame.label and frame.label:GetText() == "Apply color" then applyColor=frame end
+                if frame.label and frame.label:GetText() == "Apply texture" then applyTexture=frame end
+            end
+            o.panelColor:SetText("336699"); applyColor:Click()
+            local p=NemUI.profile.modules.viewport.options.bottom
+            assert(math.abs(p.r-0.2) < 0.001 and math.abs(p.g-0.4) < 0.001 and math.abs(p.b-0.6) < 0.001)
+            o.panelColor:SetText("nothex"); applyColor:Click()
+            assert(NemUI.profile.modules.viewport.options.bottom.r == p.r)
+            o.panelTexture:SetText("Interface/Buttons/WHITE8X8"); applyTexture:Click()
+            assert(NemUI.profile.modules.viewport.options.bottom.texture == "Interface/Buttons/WHITE8X8")
+            Test.combat=true; Test:Fire("PLAYER_REGEN_DISABLED")
+            assert(not o.layoutSteppers.panelSize.plus:IsEnabled() and not o.minimapEnabled:IsEnabled())
+            assert(#NemUI.errors == 0)
+        ''')
+
 
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0], *remaining], verbosity=2)
