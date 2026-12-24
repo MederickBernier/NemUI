@@ -151,7 +151,11 @@ function Model:Prune()
         if #kept == 0 and record.draft == "" and record.lastAt < cutoff then self.conversations[key]=nil
         else all[#all+1]=record end
     end
-    table.sort(all,function(a,b) if a.lastAt ~= b.lastAt then return a.lastAt < b.lastAt end; return a.key < b.key end)
+    table.sort(all,function(a,b)
+        if (a.draft ~= "") ~= (b.draft ~= "") then return a.draft == "" end
+        if a.lastAt ~= b.lastAt then return a.lastAt < b.lastAt end
+        return a.key < b.key
+    end)
     while #all > Messages.maxContacts do
         local removed=table.remove(all,1)
         for _,message in ipairs(removed.messages) do bytes=bytes-#message.text end
@@ -196,15 +200,15 @@ function Messages:ClearCharacter(key)
 end
 
 function Messages:ApplyPrivacy(key,options)
-    if not NemUIChatDB or not options then return true end
+    if not options then return true end
     local valid,err=self:ValidateDB(NemUIChatDB)
     if not valid then return false,err end -- Unknown/corrupt history never blocks the core or gets overwritten.
     local model=self.instances[key]
     if model then model.options=NemUI:Copy(options); model:Save()
-    elseif not options.persistHistory then NemUIChatDB.characters[key]=nil
-    elseif not options.saveDrafts then
-        local saved=NemUIChatDB.characters[key]
-        for _,record in pairs(saved and saved.conversations or {}) do record.draft=nil end
+    elseif NemUIChatDB and not options.persistHistory then NemUIChatDB.characters[key]=nil
+    elseif NemUIChatDB and NemUIChatDB.characters[key] then
+        -- Apply retention and draft privacy on login/profile changes even with the UI module off.
+        return self:Open(key,options) ~= nil
     end
     return true
 end

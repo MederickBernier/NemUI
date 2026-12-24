@@ -79,6 +79,10 @@ NemUI.Modules:Register("messenger",{
     end,
     OnDisable=function(self)
         self.saveTimer=nil
+        if self.transport and next(self.transport.pending) then
+            self.feedbackText="A send was still unconfirmed when messenger settings changed. Draft kept; check Blizzard chat."
+            self.transport.pending={}
+        end
         if self.model then self:Guard(function() self.model:Save() end) end
         if self.StopWindow then self:StopWindow() end
     end,

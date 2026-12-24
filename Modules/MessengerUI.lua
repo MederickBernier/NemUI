@@ -336,7 +336,8 @@ end
 
 function module:StopWindow()
     self.renderTimer=nil
-    if self.window then self.window:StopMovingOrSizing(); self.compose:ClearFocus() end
+    if self.window then self.window:StopMovingOrSizing() end
+    if self.compose then self.compose:ClearFocus() end
     if self.log and GameTooltip:IsOwned(self.log) then GameTooltip:Hide() end
     if self.notice then self.notice:Hide() end
     local launcher=NemUI.Modules.registry.launcher

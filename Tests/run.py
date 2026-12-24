@@ -1801,6 +1801,102 @@ class MessengerChecks(unittest.TestCase):
             assert(not f.model.conversations[NemUI.Messages:Player("Bob").key] and #NemUI.errors == 0)
         ''')
 
+    def test_contact_limit_preserves_an_existing_draft_when_new_messages_arrive(self):
+        self.model()
+        self.run_lua('''
+            NemUI.Messages.maxContacts=2
+            local alice=Test.chat:Ensure(Test.alice); Test.chat:SetDraft(alice.key,"unfinished fixture draft")
+            Test:Advance(1)
+            Test.chat:Append(assert(NemUI.Messages:Player("Bob")),"fixture b","in")
+            Test:Advance(1)
+            Test.chat:Append(assert(NemUI.Messages:Player("Carl")),"fixture c","in")
+            assert(Test.chat.conversations[alice.key].draft == "unfinished fixture draft")
+            assert(not Test.chat.conversations[NemUI.Messages:Player("Bob").key])
+        ''')
+
+    def test_future_history_blocks_only_messenger_and_leaves_native_handling_available(self):
+        self.login()
+        self.run_lua('''
+            local saved={schemaVersion=99,characters={}}
+            NemUIChatDB=saved
+            assert(NemUI.Profiles:SetModuleEnabled("messenger",true))
+            local f=NemUI.Modules.registry.messenger
+            assert(f.status == "blocked" and not f.enabled and NemUIChatDB == saved)
+            assert(NemUI.ready and NemUI.Modules.registry.launcher.enabled and #NemUI.errors == 0)
+            Test:Whisper("CHAT_MSG_WHISPER","native fixture","Alice",74)
+            assert(#Test.whisperSends == 0)
+        ''')
+
+    def test_profile_reapplication_ends_pending_wait_without_retry_or_losing_the_draft(self):
+        self.enable()
+        self.run_lua('''
+            local f=Test.messenger; f:Toggle(); f:NewConversation("Alice")
+            f.compose:SetText("pending fixture"); assert(f:Submit())
+            assert(NemUI.Profiles:SetGeneral("accent","gold"))
+            Test:Advance(9)
+            local row=f.model.conversations[NemUI.Messages:Player("Alice").key]
+            assert(row.draft == "pending fixture" and #Test.whisperSends == 1)
+            assert(f.feedbackText:find("check Blizzard chat",1,true) and #NemUI.errors == 0)
+        ''')
+
+    def test_history_and_opted_in_draft_restore_across_simulated_reload_without_sending(self):
+        self.enable()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleOptions("messenger",{persistHistory=true,saveDrafts=true}))
+            Test:Whisper("CHAT_MSG_WHISPER","reload fixture","Alice",75)
+            local f=Test.messenger
+            f.model:SetDraft(NemUI.Messages:Player("Alice").key,"saved draft fixture"); f.model:Save()
+        ''')
+        profile = self.lua.eval('assert(NemUI.Codec:Encode(NemUIDB))')
+        history = self.lua.eval('assert(NemUI.Codec:Encode(NemUIChatDB))')
+        self.setUp()
+        self.lua.globals().savedProfiles = profile
+        self.lua.globals().savedHistory = history
+        self.run_lua('NemUIDB=assert(NemUI.Codec:Decode(savedProfiles)); NemUIChatDB=assert(NemUI.Codec:Decode(savedHistory))')
+        self.login()
+        self.run_lua('''
+            local f=NemUI.Modules.registry.messenger
+            local row=f.model.conversations[NemUI.Messages:Player("Alice").key]
+            assert(row.messages[1].text == "reload fixture" and row.draft == "saved draft fixture")
+            assert(row.unread == 1 and not f.window:IsShown() and #Test.whisperSends == 0 and #NemUI.errors == 0)
+        ''')
+
+    def test_inactive_history_retention_runs_when_profile_is_applied(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleOption("messenger","persistHistory",true))
+            local identity=assert(NemUI.Messages:Player("Alice"))
+            NemUIChatDB={schemaVersion=1,characters={}}
+            NemUIChatDB.characters[NemUI.Profiles.context.characterKey]={conversations={}}
+            NemUIChatDB.characters[NemUI.Profiles.context.characterKey].conversations[identity.key]={kind="player",target=identity.target,messages={{text="expired fixture",at=GetServerTime()-40*86400,direction="in"}}}
+            NemUI:ApplyProfile("retention fixture")
+            assert(not next(NemUIChatDB.characters[NemUI.Profiles.context.characterKey].conversations))
+            assert(not NemUI.Modules.registry.messenger.enabled and #Test.whisperSends == 0 and #NemUI.errors == 0)
+        ''')
+
+    def test_enabling_persistence_while_module_is_off_saves_existing_session_only(self):
+        self.enable()
+        self.run_lua('''
+            Test:Whisper("CHAT_MSG_WHISPER","session fixture","Alice",76); Test:Advance(0.6)
+            assert(NemUIChatDB == nil)
+            assert(NemUI.Profiles:SetModuleEnabled("messenger",false))
+            assert(NemUI.Profiles:SetModuleOption("messenger","persistHistory",true))
+            local key=NemUI.Messages:Player("Alice").key
+            assert(NemUIChatDB.characters[NemUI.Profiles.context.characterKey].conversations[key].messages[1].text == "session fixture")
+            assert(#Test.whisperSends == 0 and #NemUI.errors == 0)
+        ''')
+
+    def test_partial_window_failure_cleans_up_and_redacts_diagnostics(self):
+        self.login()
+        self.run_lua('''
+            NemUI.QuestUI.Scroll=function() error("PRIVATE_INTERFACE_SENTINEL") end
+            assert(NemUI.Profiles:SetModuleEnabled("messenger",true))
+            local f=NemUI.Modules.registry.messenger
+            assert(f.status == "error" and not f.enabled and not f.window:IsShown())
+            assert(#NemUI.errors == 1)
+            for _,message in ipairs(Test.errors) do assert(not message:find("PRIVATE_INTERFACE_SENTINEL",1,true)) end
+        ''')
+
 
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0], *remaining], verbosity=2)
