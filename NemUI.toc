@@ -1,8 +1,8 @@
 ## Interface: 120107
 ## Title: NemUI
 ## Notes: Modular interface suite with settings, profiles, and independent modules.
-## Version: 0.5.0-dev
-## SavedVariables: NemUIDB
+## Version: 0.6.0-dev
+## SavedVariables: NemUIDB, NemUIChatDB
 
 NemUI.lua
 Core/Utils.lua
@@ -11,6 +11,7 @@ Core/Profiles.lua
 Core/Modules.lua
 Core/Layout.lua
 Core/Tools.lua
+Core/Messages.lua
 Core/Quests.lua
 Core/QuestActions.lua
 Core/QuestViews.lua

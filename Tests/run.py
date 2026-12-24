@@ -27,6 +27,7 @@ class CoreChecks(unittest.TestCase):
         self.lua.execute((ROOT / 'Tests/WoWMock.lua').read_text(encoding='utf-8'))
         self.lua.execute((ROOT / 'Tests/QuestMock.lua').read_text(encoding='utf-8'))
         self.lua.execute((ROOT / 'Tests/ToolsMock.lua').read_text(encoding='utf-8'))
+        self.lua.execute((ROOT / 'Tests/MessengerMock.lua').read_text(encoding='utf-8'))
         self.ns = self.lua.table()
         self.lua.globals().NemUI = self.ns
         self.load = self.lua.eval('function(source, name, namespace) local f = assert(loadstring(source, "@" .. name)); return f("NemUI", namespace) end')
@@ -1448,6 +1449,111 @@ class ToolsChecks(unittest.TestCase):
             assert(ids["1"] == false and ids["101"] == true)
             assert(not NemUI.Profiles:SetModuleOption("vendor","excludedItems",{["001"]=true}))
             assert(#NemUI.errors == 0)
+        ''')
+
+
+class MessengerChecks(unittest.TestCase):
+    setUp = CoreChecks.setUp
+    run_lua = CoreChecks.run_lua
+    login = CoreChecks.login
+
+    def model(self, persistent=False):
+        self.login()
+        self.lua.globals().persistent = persistent
+        self.run_lua('''
+            Test.chatOptions={persistHistory=persistent,saveDrafts=false,retentionDays=30,maxMessages=100}
+            Test.chat=assert(NemUI.Messages:Open("Neiwa-Zul'jin",Test.chatOptions))
+            Test.alice=assert(NemUI.Messages:Player("Alice"))
+        ''')
+
+    def test_messenger_identity_is_realm_qualified_and_battletag_separate(self):
+        self.model()
+        self.run_lua('''
+            local m=NemUI.Messages
+            assert(Test.alice.key == m:Player("alice-Zul'jin").key)
+            assert(Test.alice.key ~= m:Player("Alice-OtherRealm").key)
+            assert(m:BattleTag("Friend#1234").key == "bnet:friend#1234")
+            assert(not m:Player("Alice|Haddon:bad") and not m:Player("Alice" .. string.char(10) .. "Name"))
+            assert(not m:BattleTag("Friend") and not m:BattleTag("Bad Tag#1234"))
+        ''')
+
+    def test_message_store_defaults_to_session_only_and_saves_only_opted_in_drafts(self):
+        self.model()
+        self.run_lua('''
+            local row=Test.chat:Append(Test.alice,"fixture body","in")
+            assert(Test.chat:SetDraft(row.key,"fixture draft")); Test.chat:Save()
+            assert(NemUIChatDB == nil and Test.chat:Unread() == 1)
+            Test.chat.options.persistHistory=true; Test.chat:Save()
+            local saved=NemUIChatDB.characters["Neiwa-Zul'jin"].conversations[row.key]
+            assert(saved.messages[1].text == "fixture body" and saved.draft == nil)
+            Test.chat.options.saveDrafts=true; Test.chat:Save()
+            assert(NemUIChatDB.characters["Neiwa-Zul'jin"].conversations[row.key].draft == "fixture draft")
+            Test.chat.options.persistHistory=false; Test.chat:Save()
+            assert(not NemUIChatDB.characters["Neiwa-Zul'jin"] and #Test.chat.conversations[row.key].messages == 1)
+        ''')
+
+    def test_history_is_per_character_and_clear_does_not_touch_other_characters(self):
+        self.model(True)
+        self.run_lua('''
+            Test.chat:Append(Test.alice,"warrior fixture","in"); Test.chat:Save()
+            local priest=assert(NemUI.Messages:Open("Maranzya-Zul'jin",Test.chatOptions))
+            priest:Append(Test.alice,"priest fixture","out"); priest:Save()
+            assert(NemUI.Messages:ClearCharacter("Neiwa-Zul'jin"))
+            assert(not next(Test.chat.conversations) and not NemUIChatDB.characters["Neiwa-Zul'jin"])
+            assert(NemUIChatDB.characters["Maranzya-Zul'jin"].conversations[Test.alice.key].messages[1].text == "priest fixture")
+        ''')
+
+    def test_retention_counts_contacts_and_total_bytes_are_bounded(self):
+        self.model(True)
+        self.run_lua('''
+            Test.chat.options.maxMessages=2
+            Test.chat:Append(Test.alice,"expired fixture","in",GetServerTime()-40*86400)
+            assert(not Test.chat.conversations[Test.alice.key])
+            for i=1,3 do Test.chat:Append(Test.alice,"message " .. i,"in") end
+            assert(#Test.chat.conversations[Test.alice.key].messages == 2)
+            NemUI.Messages.maxContacts=2
+            Test.chat:Append(assert(NemUI.Messages:Player("Bob")),"b","in")
+            Test.chat:Append(assert(NemUI.Messages:Player("Carl")),"c","in")
+            local count=0; for _ in pairs(Test.chat.conversations) do count=count+1 end; assert(count == 2)
+            NemUI.Messages.maxBytes=10
+            Test.chat:Append(assert(NemUI.Messages:Player("David")),"1234567890","in")
+            local bytes=0; for _,c in pairs(Test.chat.conversations) do for _,m in ipairs(c.messages) do bytes=bytes+#m.text end end
+            assert(bytes <= 10)
+        ''')
+
+    def test_history_search_is_literal_and_keeps_unread_contacts_first(self):
+        self.model()
+        self.run_lua('''
+            Test.chat:Append(Test.alice,"[literal] fixture","in")
+            local bob=assert(NemUI.Messages:Player("Bob"))
+            Test.chat:Append(bob,"other fixture","out")
+            assert(Test.chat:List("")[1].key == Test.alice.key)
+            assert(#Test.chat:List("[literal]") == 1 and #Test.chat:List(".*") == 0)
+            Test.chat:MarkRead(Test.alice.key); assert(Test.chat:Unread() == 0)
+        ''')
+
+    def test_corrupt_or_future_history_is_retained_without_blocking_core(self):
+        self.model()
+        self.run_lua('''
+            local original={schemaVersion=99,characters={}}
+            NemUIChatDB=original
+            local model,err=NemUI.Messages:Open("Maranzya-Zul'jin",Test.chatOptions)
+            assert(not model and err and NemUIChatDB == original and NemUI.ready)
+            original={schemaVersion=1,characters={bad={conversations={bad={kind="player",target="Alice",messages={{text={},at=1,direction="in"}}}}}}}
+            NemUIChatDB=original
+            assert(not NemUI.Messages:Open("Maranzya-Zul'jin",Test.chatOptions))
+            assert(NemUIChatDB == original and #NemUI.errors == 0)
+        ''')
+
+    def test_messages_do_not_enter_profile_exports(self):
+        self.model(True)
+        self.run_lua('''
+            Test.chat:Append(Test.alice,"PRIVATE_FIXTURE_SENTINEL","in"); Test.chat:Save()
+            local export=assert(NemUI.Profiles:Export())
+            assert(not export:find("PRIVATE_FIXTURE_SENTINEL",1,true))
+            NemUI.Messages.instances={}
+            local restored=assert(NemUI.Messages:Open("Neiwa-Zul'jin",Test.chatOptions))
+            assert(restored.conversations[Test.alice.key].messages[1].text == "PRIVATE_FIXTURE_SENTINEL")
         ''')
 
 
