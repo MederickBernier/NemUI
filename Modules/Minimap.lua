@@ -128,6 +128,7 @@ NemUI.Modules:Register("minimap", {
             self.holder:Hide()
             self.footer:Hide()
             self.borderFrame:Hide()
+            self.dragHandle:Hide()
             return
         end
         if not self.snapshot then self:CaptureNative() end
@@ -154,6 +155,7 @@ NemUI.Modules:Register("minimap", {
         self.borderFrame:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT", border, -border)
         self.borderFrame:SetBackdropBorderColor(theme.r, theme.g, theme.b, 0.9)
         self.borderFrame:SetShown(options.shape == "SQUARE" and border > 0)
+        self.footer:SetScale(UIParent:GetEffectiveScale() / Minimap:GetEffectiveScale())
         self.footer:SetSize(options.size, 55)
         self.footer:ClearAllPoints()
         self.footer:SetPoint("TOP", Minimap, "BOTTOM", 0, -28)
@@ -176,14 +178,15 @@ NemUI.Modules:Register("minimap", {
         self.holder:SetFrameStrata("LOW")
         self.holder:SetClampedToScreen(true)
         self.holder:SetMovable(true)
-        self.footer = self:TrackFrame(CreateFrame("Frame", nil, self.holder))
+        -- Own decorations follow native visibility (vehicles, game rules, etc.).
+        self.footer = self:TrackFrame(CreateFrame("Frame", nil, Minimap))
         self.line1, self.line2, self.line3 = makeText(self.footer, 0), makeText(self.footer, -17), makeText(self.footer, -34)
         self.borderFrame = self:TrackFrame(CreateFrame("Frame", nil, Minimap, "BackdropTemplate"))
         self.borderFrame:SetFrameLevel(Minimap:GetFrameLevel() + 1)
-        local handle = CreateFrame("Button", nil, self.holder, "BackdropTemplate")
+        local handle = self:TrackFrame(CreateFrame("Button", nil, Minimap, "BackdropTemplate"))
         self.dragHandle = handle
-        handle:SetPoint("TOPLEFT", 0, 0)
-        handle:SetPoint("TOPRIGHT", 0, 0)
+        handle:SetPoint("TOPLEFT", self.holder, "TOPLEFT", 0, 0)
+        handle:SetPoint("TOPRIGHT", self.holder, "TOPRIGHT", 0, 0)
         handle:SetHeight(22)
         handle:SetBackdrop({bgFile = "Interface/Buttons/WHITE8X8"})
         handle:SetBackdropColor(0.22, 0.18, 0.36, 0.95)
@@ -227,6 +230,7 @@ NemUI.Modules:Register("minimap", {
 
     OnDisable = function(self)
         if self.holder then self.holder:StopMovingOrSizing() end
+        if self.dragHandle then self.dragHandle:Hide() end
         self.zoomTimer, self.resetZoomPending = nil, nil
         local snapshot = self.snapshot
         self.snapshot = nil

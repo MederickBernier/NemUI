@@ -44,6 +44,7 @@ function Frame:Show()
     if not wasShown and self.scripts.OnShow then self.scripts.OnShow(self) end
 end
 function Frame:IsShown() return self.shown end
+function Frame:IsVisible() return self.shown and (not self.parent or self.parent:IsVisible()) end
 function Frame:SetShown(shown) if shown then self:Show() else self:Hide() end end
 function Frame:SetEnabled(enabled) self.enabled = enabled == true end
 function Frame:Enable() self.enabled = true end

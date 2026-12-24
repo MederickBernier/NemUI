@@ -653,6 +653,22 @@ class CoreChecks(unittest.TestCase):
             assert(math.abs(x) < 80)
         ''')
 
+    def test_minimap_decorations_follow_native_visibility_and_keep_readable_scale(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleOptions("minimap",{size=320,locked=false}))
+            assert(NemUI.Profiles:SetModuleEnabled("minimap",true))
+            assert(NemUI.Profiles:SetModuleEnabled("buttonDrawer",true))
+            local m=NemUI.Modules.registry.minimap
+            local d=NemUI.Modules.registry.buttonDrawer
+            assert(m.footer:IsVisible() and m.dragHandle:IsVisible() and d.toggle:IsVisible())
+            assert(math.abs(m.footer:GetEffectiveScale()-UIParent:GetEffectiveScale()) < 0.001)
+            Minimap:Hide()
+            assert(not m.footer:IsVisible() and not m.dragHandle:IsVisible() and not d.toggle:IsVisible())
+            Minimap:Show()
+            assert(m.footer:IsVisible() and d.toggle:IsVisible() and #NemUI.errors == 0)
+        ''')
+
     def test_panel_color_and_texture_settings_validate_without_losing_data(self):
         self.login()
         self.run_lua('''

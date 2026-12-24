@@ -78,6 +78,9 @@ NemUI.Modules:Register("buttonDrawer", {
             self.toggle:Hide(); self.drawer:Hide()
             return
         end
+        local scale = UIParent:GetEffectiveScale() / Minimap:GetEffectiveScale()
+        self.toggle:SetScale(scale)
+        self.drawer:SetScale(scale)
         self.toggle:ClearAllPoints()
         self.toggle:SetPoint("TOPLEFT", Minimap, "BOTTOMLEFT", 0, -90)
         self.drawer:ClearAllPoints()
@@ -88,13 +91,13 @@ NemUI.Modules:Register("buttonDrawer", {
 
     OnInitialize = function(self)
         self.entries = {}
-        self.drawer = self:TrackFrame(CreateFrame("Frame", nil, UIParent, "BackdropTemplate"))
+        self.drawer = self:TrackFrame(CreateFrame("Frame", nil, Minimap, "BackdropTemplate"))
         self.drawer:SetFrameStrata("DIALOG")
         self.drawer:SetClampedToScreen(true)
         self.drawer:SetClipsChildren(true)
         self.drawer:SetBackdrop({bgFile = "Interface/Buttons/WHITE8X8", edgeFile = "Interface/Buttons/WHITE8X8", edgeSize = 1})
         self.drawer:SetBackdropColor(0.04, 0.05, 0.08, 0.98)
-        self.toggle = self:TrackFrame(CreateFrame("Button", nil, UIParent, "BackdropTemplate"))
+        self.toggle = self:TrackFrame(CreateFrame("Button", nil, Minimap, "BackdropTemplate"))
         self.toggle:SetFrameStrata("MEDIUM")
         self.toggle:SetSize(130, 22)
         self.toggle:SetBackdrop({bgFile = "Interface/Buttons/WHITE8X8", edgeFile = "Interface/Buttons/WHITE8X8", edgeSize = 1})
