@@ -25,6 +25,7 @@ class CoreChecks(unittest.TestCase):
     def setUp(self):
         self.lua = LuaRuntime(unpack_returned_tuples=True)
         self.lua.execute((ROOT / 'Tests/WoWMock.lua').read_text(encoding='utf-8'))
+        self.lua.execute((ROOT / 'Tests/QuestMock.lua').read_text(encoding='utf-8'))
         self.ns = self.lua.table()
         self.lua.globals().NemUI = self.ns
         self.load = self.lua.eval('function(source, name, namespace) local f = assert(loadstring(source, "@" .. name)); return f("NemUI", namespace) end')
@@ -689,6 +690,135 @@ class CoreChecks(unittest.TestCase):
             Test.combat=true; Test:Fire("PLAYER_REGEN_DISABLED")
             assert(not o.layoutSteppers.panelSize.plus:IsEnabled() and not o.minimapEnabled:IsEnabled())
             assert(#NemUI.errors == 0)
+        ''')
+
+
+class QuestChecks(unittest.TestCase):
+    setUp = CoreChecks.setUp
+    run_lua = CoreChecks.run_lua
+    login = CoreChecks.login
+
+    def acquire(self, scope='continent'):
+        self.lua.globals().questScope = scope
+        self.run_lua('''
+            Test.owner={id="fixture",enabled=true}
+            NemUI.Quests:Acquire(Test.owner,function() Test.notifications=(Test.notifications or 0)+1 end,
+                function() return NemUI.Quests:MapsFor(questScope) end)
+            Test:Advance(0.3)
+        ''')
+
+    def test_model_deduplicates_world_quests_and_ignores_hidden_log_entries(self):
+        self.login(); self.acquire()
+        self.run_lua('''
+            local data=NemUI.Quests
+            assert(data.records[1001].progress == 0.4 and not data.records[1004])
+            assert(data.records[1002].kind == "daily" and data.records[1003].kind == "weekly")
+            assert(data.records[2001].watched and data.records[2002].zone == "Next Zone")
+            local count=0; for _,record in pairs(data.records) do if record.isWorld then count=count+1 end end
+            assert(count == 2 and not data.scanning and data.scanDone == 3)
+        ''')
+
+    def test_native_selection_is_shared_and_untracking_only_clears_its_selection(self):
+        self.login(); self.acquire()
+        self.run_lua('''
+            local q=NemUI.Quests
+            assert(q:Select(2002)); assert(Test.superQuest == 2002 and q.records[2002].watched)
+            assert(q:SetWatched(1001,false)); assert(Test.superQuest == 2002)
+            assert(q:ToggleWatch(2002)); assert(Test.superQuest == 0 and not q.records[2002].watched)
+            Test:Advance(0.3); assert(not q.records[2002].watched)
+        ''')
+
+    def test_watch_limit_combat_and_expiry_do_not_change_selection(self):
+        self.login(); self.acquire()
+        self.run_lua('''
+            local q=NemUI.Quests
+            Test.watchFailure=true; assert(not q:Select(2002)); assert(Test.superQuest == 0)
+            Test.watchFailure=false; Test.combat=true; assert(not q:Select(2002)); assert(Test.superQuest == 0)
+            Test.combat=false; Test.quests[2002].timeLeft=0
+            assert(not q:Select(2002)); assert(Test.superQuest == 0)
+        ''')
+
+    def test_pending_data_requests_are_throttled_and_refresh_when_ready(self):
+        self.login()
+        self.run_lua('Test.quests[2002].noTitle=true; Test.quests[2002].rewardsMissing=true')
+        self.acquire()
+        self.run_lua('''
+            assert(Test.dataRequests == 1 and Test.rewardRequests == 1)
+            assert(NemUI.Quests.records[2002].rewards.kind == "pending")
+            for i=1,20 do Test:Fire("QUEST_LOG_UPDATE") end
+            Test:Advance(0.3)
+            assert(Test.dataRequests == 1 and Test.rewardRequests == 1)
+            Test.quests[2002].noTitle=false; Test.quests[2002].rewardsMissing=false
+            Test:Fire("QUEST_DATA_LOAD_RESULT",2002,true); Test:Advance(0.3)
+            assert(NemUI.Quests.records[2002].title == "Currency world quest")
+            assert(NemUI.Quests.records[2002].rewards.kind == "currency")
+        ''')
+
+    def test_refcount_and_late_timer_cleanup(self):
+        self.login(); self.acquire()
+        self.run_lua('''
+            Test.second={id="second",enabled=true}
+            NemUI.Quests:Acquire(Test.second,function() end)
+            NemUI.Quests:Release(Test.owner); assert(next(NemUI.Quests.owners))
+            local count=Test.notifications
+            NemUI.Quests:Release(Test.second); Test:Advance(90)
+            assert(not next(NemUI.Quests.records) and not next(NemUI.Quests.owners))
+            assert(Test.notifications == count and #NemUI.errors == 0)
+        ''')
+
+    def test_world_filters_sort_search_and_reward_units(self):
+        self.login(); self.acquire('world')
+        self.run_lua('''
+            local q=NemUI.Quests
+            local options={scope="world",reward="all",zoneID=0,factionID=0,trackedOnly=false,questType="all",sort="time"}
+            local rows=q:WorldRows(options,""); assert(#rows == 3 and rows[1].questID == 2001)
+            options.reward="currency"; rows=q:WorldRows(options,""); assert(#rows == 1 and rows[1].questID == 2002)
+            options.reward="all"; options.factionID=11; assert(#q:WorldRows(options,"") == 1)
+            options.factionID=0; options.questType="elite"; assert(#q:WorldRows(options,"") == 1)
+            options.questType="all"; assert(q:WorldRows(options,"reward sword")[1].questID == 2003)
+            assert(#q:WorldRows(options,".*not-a-pattern") == 0)
+        ''')
+
+    def test_tracker_groups_collapses_and_hides_completed(self):
+        self.login(); self.acquire()
+        self.run_lua('''
+            local options={watchedOnly=false,nearbyWorld=false,showWorld=true,currentZone=false,completed="hide",groupBy="kind",sort="distance"}
+            local rows,count=NemUI.Quests:TrackerRows(options,{daily=true})
+            assert(count == 3)
+            local daily=0
+            for _,row in ipairs(rows) do if row.record and row.record.kind == "daily" then daily=daily+1 end end
+            assert(daily == 0)
+            options.watchedOnly=true; local _,watched=NemUI.Quests:TrackerRows(options)
+            assert(watched == 2)
+        ''')
+
+    def test_completed_quest_tombstone_does_not_hide_reaccepted_repeatables(self):
+        self.login(); self.acquire()
+        self.run_lua('''
+            Test:Fire("QUEST_TURNED_IN",1002); Test:Advance(0.3)
+            assert(not NemUI.Quests.records[1002])
+            Test:Fire("QUEST_ACCEPTED",1002); Test:Advance(0.3)
+            assert(NemUI.Quests.records[1002])
+        ''')
+
+    def test_world_map_scope_and_waypoint_validate_coordinates(self):
+        self.login(); self.acquire('world')
+        self.run_lua('''
+            WorldMapFrame:Show(); WorldMapFrame:SetMapID(20)
+            local maps=NemUI.Quests:MapsFor("map"); assert(#maps == 2 and maps[2] == 200)
+            assert(NemUI.Quests:OpenMap(2003)); assert(WorldMapFrame:GetMapID() == 200)
+            assert(NemUI.Quests:SetWaypoint(2003)); assert(Test.waypoint.uiMapID == 200 and Test.superWaypoint)
+            Test.waypoint=nil; NemUI.Quests.records[2003].x=nil
+            assert(not NemUI.Quests:SetWaypoint(2003)); assert(not Test.waypoint)
+        ''')
+
+    def test_expired_rows_disappear_without_changing_native_watches(self):
+        self.login(); self.acquire()
+        self.run_lua('''
+            NemUI.Quests.records[2001].expiresAt=GetTime()-1
+            local options={scope="continent",reward="all",zoneID=0,factionID=0,trackedOnly=true,questType="all",sort="time"}
+            assert(#NemUI.Quests:WorldRows(options,"") == 0)
+            assert(Test.worldWatches[1] == 2001)
         ''')
 
 

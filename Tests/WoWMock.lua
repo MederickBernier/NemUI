@@ -16,7 +16,7 @@ C_SpecializationInfo = {
     GetSpecializationInfo = function() return Test.specID, Test.specName end,
 }
 C_Timer = {NewTimer = function(delay, callback)
-    local timer = {delay = delay, callback = callback, Cancel = function(self) self.cancelled = true end}
+    local timer = {delay = delay, due=(Test.now or 0)+delay, callback = callback, Cancel = function(self) self.cancelled = true end}
     Test.timers[#Test.timers + 1] = timer
     return timer
 end}
