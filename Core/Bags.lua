@@ -38,14 +38,19 @@ function B:ReadSlot(bag,slot,size)
     size=size or C:Call(C_Container and C_Container.GetContainerNumSlots,bag)[1]
     if not T:ID(size) or size > self.maxSlots or slot > size then return end
     local item={bag=bag,slot=slot,key=bag .. ":" .. slot,state="unavailable",size=size}
+    local identity=C:Call(C_Container and C_Container.GetContainerItemID,bag,slot)
     local response=C:Call(C_Container and C_Container.GetContainerItemInfo,bag,slot)
     local info=response[1]
-    if response.ok and not response.secret and info == nil then
+    if response.ok and not response.secret and info == nil and identity.ok and not identity.secret and identity[1] == nil then
         item.state="empty"; item.signature=item.key .. ":empty:" .. size; item.actionable=true
         return item
     end
+    if response.ok and info == nil and T:ID(identity[1]) then item.id=identity[1]; item.loading=true end
     if type(info) ~= "table" then return item end
     item.id=T:ID(info.itemID) and info.itemID or nil
+    if not T:ID(identity[1]) or identity[1] ~= item.id then
+        item.id=T:ID(identity[1]) and identity[1] or nil; return item
+    end
     item.count=C:Number(info.stackCount); item.locked=self:Boolean(info.isLocked)
     item.link=C:ItemLink(info.hyperlink); item.quality=C:Number(info.quality); item.icon=C:Number(info.iconFileID)
     item.bound=self:Boolean(info.isBound); item.readable=self:Boolean(info.isReadable)

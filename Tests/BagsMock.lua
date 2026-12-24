@@ -14,6 +14,7 @@ end
 Test:BagItem(0,1,101,2); Test:BagItem(0,2,201); Test:BagItem(0,3,301,10)
 Test:BagItem(1,1,501); Test:BagItem(5,1,401,30)
 C_Container.GetContainerNumSlots=function(bag) return Test.bagSizes[bag] end
+C_Container.GetContainerItemID=function(bag,slot) local info=Test.bags[bag] and Test.bags[bag][slot]; return info and info.itemID end
 C_Container.GetBagName=function(bag) return bag == 0 and "Backpack" or (bag == 5 and "Reagent Bag" or ("Bag " .. bag)) end
 C_Container.GetContainerItemLink=function(bag,slot) local info=Test.bags[bag] and Test.bags[bag][slot]; return info and info.hyperlink end
 C_Container.GetContainerNumFreeSlots=function(bag)

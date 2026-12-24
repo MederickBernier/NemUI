@@ -19,7 +19,7 @@ NemUI.Modules:Register("bags",{
     CanEnable=function(self)
         local conflict=self:Conflict(); if conflict then return false,conflict end
         if self.window and not self.windowReady then return false,"Reload after the incomplete bags window initialization." end
-        if not C_Container or type(C_Container.GetContainerNumSlots) ~= "function" or type(C_Container.GetContainerItemInfo) ~= "function"
+        if not C_Container or type(C_Container.GetContainerNumSlots) ~= "function" or type(C_Container.GetContainerItemInfo) ~= "function" or type(C_Container.GetContainerItemID) ~= "function"
             or not ContainerFrameItemButtonMixin or type(ContainerFrameItemButtonMixin.OnClick) ~= "function"
             or type(ContainerFrame_AllowedToOpenBags) ~= "function" then return false,"Native bag APIs/item controls are unavailable." end
         return true

@@ -2513,6 +2513,20 @@ class BagsChecks(unittest.TestCase):
             Test.bagMeta[201].loading=false; assert(b:ReadSlot(0,2).level == 620)
         ''')
 
+    def test_missing_slot_info_requires_independent_empty_identity_and_never_allows_a_drop(self):
+        self.login()
+        self.run_lua('''
+            local b=NemUI.Bags; local original=C_Container.GetContainerItemInfo
+            C_Container.GetContainerItemInfo=function(bag,slot) if bag == 0 and slot == 2 then return nil end; return original(bag,slot) end
+            local item=b:ReadSlot(0,2)
+            assert(item.state == "unavailable" and item.id == 201 and item.loading and not item.signature and not item.actionable)
+            assert(b:ReadSlot(0,4).state == "empty")
+            local hidden={}; issecretvalue=function(value) return value == hidden end
+            C_Container.GetContainerItemID=function() return hidden end
+            assert(b:ReadSlot(0,4).state == "unavailable" and not b:ReadSlot(0,4).actionable)
+            assert(not b:Scan(Test.bagOptions).free and #Test.nativeClicks == 0)
+        ''')
+
 
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0], *remaining], verbosity=2)
