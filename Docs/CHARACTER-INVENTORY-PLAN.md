@@ -4,8 +4,10 @@
 
 The user has dropped RSA replacement as a release goal and asked to revisit
 character stats, bags/inventory and deferred features. This is a scope review;
-the new features below are not implemented yet. The announcement module, settings
-and commands have been removed in `7b0bc88`; the previous full build remains
+phase 0.8 now implements the character/stats panel with automated coverage and
+live acceptance pending. Bags, bank/alt inventory and the later tools remain
+planned. The announcement module, settings and commands have been removed in
+`7b0bc88`; the previous full build remains
 available at commit `3915bff`. Existing addons and WTF settings are unchanged.
 
 The review uses installed addon descriptions, the three characters' AddOns.txt
@@ -41,6 +43,9 @@ their installed presence/account data does not establish character use.
 | Weekly/world content | GreatVault and EverythingDelves installed; Vault disabled on the recent Zul'jin snapshots. | Optional Vault access and small weekly/Delve summaries if wanted. |
 
 ## Phase 0.8: character stats and equipment
+
+Implemented in 0.8.0-dev with mocked API/action coverage; see README.md and
+VALIDATION.md for setup and live acceptance. The following defines its scope.
 
 Build an optional panel within NemUI's module/profile/theme system. Begin with
 the current player's factual values rather than an inspect database or optimizer.

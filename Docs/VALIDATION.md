@@ -1,9 +1,9 @@
-# Build 0.7.1 validation (including core/layout/quest/tool/messenger regressions)
+# Phase 0.8 validation (including core/layout/quest/tool/messenger regressions)
 
 ## Automated results
 
-121 Lua 5.1 checks pass for build 0.7.1. All runtime files were loaded from
-the manifest by the harness. Profile input fuzz checks use 200 deterministic
+141 Lua 5.1 checks pass for phase 0.8, including 20 character checks. All runtime
+files were loaded from the manifest by the harness. Profile input fuzz checks use 200 deterministic
 malformed strings. Git whitespace checks passed.
 
 Covered: initialization and schema migration, retained invalid/newer data,
@@ -59,11 +59,22 @@ auto-open, scrolled unread history, native composer opening, standard-link allow
 list, texture stripping, combat/layout suspension, reviewed clearing and partial
 window failure cleanup. No live whispers were sent by the harness.
 
-Announcement removal coverage loads an old enabled rule, opens all eight
+Announcement removal coverage loads an old enabled rule, opens all nine
 settings pages and transfers the older profile while preserving its inert data.
 No announcement module/page exists, cast events produce no chat output and the
 retired commands receive the normal unknown-command response. The original 21
 announcement checks are preserved in Git with the removed implementation.
+
+Character coverage includes separate ratings/effect percentages and native item-
+level averages, spec/role changes, secret/erroring/nonfinite data, empty/loading/
+unknown gear, modern item links and observed gem/enchant details. Raw comparison
+checks reject unavailable modifiers and invalidate stale results. Manual native
+set checks cover ID zero, changed names/contents/ignored slots, missing items,
+cursor/lock/combat/profile/swap gates, native spec changes, rejection/redaction
+and no retries. Window/commands/settings checks cover opt-in behavior, bounded
+refresh/data requests, layout scaling/scrolling, tooltip/cursor/native controls,
+scoped preferences, export isolation and partial/disabled cleanup. All equipment
+calls are mocked; no actual game equipment or existing addon settings were changed.
 
 These are behavioral checks using a WoW API mock. No in-game validation has been
 performed by the development harness.
@@ -74,7 +85,7 @@ performed by the development harness.
   NemUI is available and enabled in the AddOns list.
 - [ ] Log in and run `/nemui status`. Verify readiness, the character/spec label,
   current profile and one active launcher module without new Lua errors.
-- [ ] Open `/nemui`, navigate all eight pages and the Quests, Tools and Messenger sections, move the window and close with
+- [ ] Open `/nemui`, navigate all nine pages and the Quests, Tools, Messenger and Character sections, move the window and close with
   Escape. Check that text and controls fit at the actual display/UI scale.
 - [ ] Change accent and scale; verify the launcher and settings styling update.
 - [ ] Open NemUI through the native AddOns settings entry.
@@ -327,7 +338,7 @@ continue using fixtures/mocks; do not send test whispers through tools.
 ## Announcement removal acceptance
 
 - [ ] Restart WoW so an already-loaded copy of the old module is unloaded.
-- [ ] Open `/nemui`: eight pages, no Announcements page/module and no new Lua errors.
+- [ ] Open `/nemui`: nine pages, no Announcements page/module and no new Lua errors.
 - [ ] Check a profile created by build 0.7.0, including a previously enabled spell.
   Other modules/settings should load normally; casting must not trigger a NemUI
   spell announcement. Do not delete the profile to handle its retired preferences.
@@ -335,6 +346,75 @@ continue using fixtures/mocks; do not send test whispers through tools.
   removed page or invoke an output path.
 - [ ] Verify existing RSA settings/enabled state remain unchanged.
 
-Character/stats and inventory capabilities are planned, not implemented in this
-build. Their acceptance criteria are in [the revised plan](CHARACTER-INVENTORY-PLAN.md).
+Character/stats are implemented with the live checks below pending. Bags and
+bank/alt inventory remain planned in [the revised plan](CHARACTER-INVENTORY-PLAN.md).
 WorldFrame rendering/protected-frame acceptance remains pending above.
+
+## Live character stats and gear acceptance
+
+Repeat on Neiwa, Elunarÿa and Maranzya. Equipment actions here must be deliberate
+in-game checks by the user, with chosen sets whose intended contents are known.
+Automated development checks continue to use mocks only.
+
+- [ ] Restart WoW for the new files. Run `/nemui version` (0.8.0-dev). The Character
+  module starts off and the window stays closed on enable/login. No native key or
+  existing addon setting should change.
+- [ ] `/nemui character` opens settings while disabled; enable, then use it to
+  toggle the panel. `/nemui stats` and `/nemui gear` open those views.
+  `/nemui character settings` opens settings without toggling the panel.
+- [ ] Visit all four panel views and both Character settings sections. Verify
+  text, tabs, scrolling, pagination and footer controls at actual UI scales,
+  including minimum/maximum dimensions/fonts and localized long item names.
+- [ ] Compare raw effective primary stats, maximum health, rating columns and
+  separately labeled secondary effects against native sources. Check equipped,
+  overall and PvP averages separately, including native display rounding/clamps.
+- [ ] On warrior specs check primary/defense display. On the druid switch all
+  relevant specs/forms and repeat health/armor/crit/haste/general observations.
+  On the priest check caster crit/haste, healing/Shadow specs and mastery effect.
+  Turn auto-role selection off to inspect all primary/defense rows.
+- [ ] Reorder/toggle stat groups; adjust class/accent tint, font, width/height,
+  position/lock and viewport clearance. Verify fitting and dragging with nonzero
+  panels and scaled/resized displays. Empty content bounds should suspend the panel.
+- [ ] Compare each equipped slot with native item data. Test empty off-hand,
+  shirt/tabard, alternate weapon layouts, scaled/upgraded items and delayed data.
+  Failed/secret data must not appear as an empty slot or last-good stat.
+- [ ] Compare durability with the native item tooltip; nondurable/unavailable items
+  should not show a fabricated 0%/100%. Verify valid gem names/enchant IDs against
+  item links/tooltips without eligibility or missing-upgrade warnings.
+- [ ] Hover and modified-click gear, then change/unequip that slot while the
+  panel is open. Old tooltips must close; clicks must use the current slot and
+  never equip an item merely because it was selected in the gear grid.
+- [ ] Paste/drop accessible item links into Compare. The drop clears the cursor
+  without moving gear. Check known raw stat/level deltas, unavailable fields,
+  invalid/non-item markup, delayed items and invalidation after gear/spec/form/
+  restriction changes. No upgrade or equip-compatibility claim should appear.
+- [ ] Select a known native set. Check counts, current equipped marker, selection
+  feedback and that selection alone makes no gear change. Equip deliberately
+  once, checking native result and observed equipment; verify set ID zero if present.
+- [ ] Modify/delete the selected set or its ignored slots before clicking Equip;
+  review must be required again. Check missing items, locks, occupied cursor,
+  pending swaps, unavailable permissions and spec/profile transitions. No stored
+  old target set may be submitted automatically after these boundaries.
+- [ ] Check rejection/failure feedback and native swap events. A failure must not
+  retry, queue or claim a confirmed result from a success-looking UI line.
+- [ ] Enter/leave combat with combat hiding on/off. Settings and equip actions
+  must respect combat/pending-profile rules. Current restricted values must clear
+  rather than remain as current measurements, then resume from fresh accessible data.
+- [ ] Change specs during combat; verify pending settings suppress the panel until
+  the change can apply. A reviewed set from the old specialization must not equip.
+- [ ] Hide the UI, enter/leave cinematics/Edit Mode and change resolution/scale.
+  Check suspension/resumption without touching native character frame layout.
+- [ ] Use Refresh for delayed/failed item data. Close the panel and check no idle
+  gear scans or repeated item-data request loop using normal in-game diagnostics.
+- [ ] Save different character/spec preferences; copy/export/import/reset them.
+  Observed gear, measurements, comparison links and reviewed sets must not become
+  profile data. Reload should restore preferences without opening/equipping a set.
+- [ ] Disable the module while a tooltip/data timer exists. Its panel, tooltip,
+  events and timers must stop; the native character window/key and other addons
+  must remain usable. Check repeated enable/disable and BugSack/taint reports.
+- [ ] Check the native character button manually. Creating/editing/deleting sets
+  remains native work; no new NemUI equipment action runs from opening settings.
+
+DR math, stat-weight/upgrade optimization, inspect databases and appearance-studio
+replacement are outside this build. Keep existing specialist addons available
+until the chosen stats/gear workflows pass these live checks on all three characters.

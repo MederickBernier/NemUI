@@ -380,6 +380,68 @@ is stripped for rendering. The UI does not change the stored/captured body.
 Callbacks, UI events and render paths use the redacting Guard. Options/Messenger.lua
 owns layout, privacy, notification behavior and reviewed whole-character clearing.
 
+## Character data, panel and manual equipment actions
+
+Core/Character.lua reads the current player through feature-detected native APIs.
+Call filters secret top-level return values before type tests, comparisons,
+arithmetic or string work, and drops native exception text. Nested item modifiers,
+set contents and ignored-slot flags are individually checked before use. Stats
+are fresh reads, not a last-good-value cache. The optional C_Secrets unit-stat gate
+blocks stat reads when active or unknown; each payload is still checked when the
+gate is absent. Secret, failed, missing and nonfinite measurements remain nil.
+
+The model separates effective primary stats, actual secondary effects and raw
+combat ratings. Auto-role display uses the native specialization's primary stat
+and role; missing primary metadata displays all attributes. Spell crit is the
+minimum exposed school chance; melee/ranged/spell sources are labeled. Native
+item-level averages are separate fields, without custom averaging or the native
+paper-doll display clamp. DR math is unavailable rather than estimated.
+
+Gear is bounded to 18 defined equipped slots. A successful empty inventory ID is
+an empty slot; failed/secret ID data is unavailable. Item metadata uses the exact
+observed link with current/legacy color formats. Known ID/link mismatches discard
+the link. A valid current/maximum pair supplies durability. An observed link's
+permanent enchant ID and native gem names are details, not eligibility or missing
+upgrade warnings. No hard-coded enchant/socket eligibility table is included.
+
+Comparisons require two available item records and modifier tables, use 12 fixed
+stat keys, reject secret/invalid values, and report raw deltas rather than derived
+character stats or upgrade rankings. Other modifiers and equip compatibility are
+explicitly outside the result. Typed/dropped comparison links are session-only.
+Restriction, gear, spec/form and relevant metadata boundaries invalidate results.
+
+Modules/Character.lua owns the disabled-by-default module, transient observations,
+manual actions and scoped preferences. Events invalidate visible data immediately
+and coalesce reads through one 0.15-second timer. Hidden panels do not poll/scan.
+At most 64 item-load request IDs are retained, preventing repeated requests for a
+pending item. Refresh resets that bounded request set for an explicit retry.
+There is no equip timer, retry or automatic spec-to-set application.
+
+Native set ID zero is valid. A reviewed set signature includes name, counts,
+per-slot item IDs and ignored-slot flags. Missing signatures remain viewable but
+cannot be selected for equip. A deliberate Equip click checks enabled/combat/
+pending-swap state, the reviewed profile/spec, the freshly queried native spec,
+CanUseEquipmentSets, an empty cursor, item locks, fresh set signature and missing
+items before one UseEquipmentSet call. Failure text is generic. Selection is
+cleared after a submitted action; native swap events refresh observations rather
+than retrying. Creating/editing/deleting sets remains native UI work.
+
+Modules/CharacterUI.lua uses a separate named window without replacing/reparenting
+native character frames or bindings. It has Stats, Gear, Compare items and
+Equipment sets views; all potentially long content has scrolling/paging. Layout
+uses the configured dimensions and a fit scale within content bounds, preserves
+normalized position, and suspends with shared layout state. Gear hover/modified
+clicks recheck the current slot link, and data changes dismiss an owned tooltip.
+Drop reads a native cursor item link and clears the cursor without an equip action.
+Callbacks use a redacting Guard; unexpected failures stop the module. Partial
+window failures hide tracked resources and require reload before another enable.
+
+Options/Character.lua supplies layout and stat/gear preferences plus permutation-
+validated group ordering in existing profile scopes. Only preferences are saved
+or exported; stats, equipped items, comparisons and set selections have no saved
+storage. Disable clears observations/events/timers, hides the independent window
+and releases layout membership. Native character UI requires no restoration.
+
 ## Removed announcement module
 
 Build 0.7.1 removes the announcement core, runtime, editor, manifest entries and
@@ -409,7 +471,8 @@ python Tests/run.py --runtime-path C:/path/to/dev-tools
 
 The harness explicitly uses `lupa.lua51`. It loads actual runtime files from the
 manifest and exercises them with Tests/WoWMock.lua, Tests/QuestMock.lua,
-Tests/ToolsMock.lua and Tests/MessengerMock.lua. No test file
+Tests/ToolsMock.lua and Tests/MessengerMock.lua. CharacterChecks additionally
+loads Tests/CharacterMock.lua for current-player item/stat/equipment APIs. No test file
 is loaded by WoW. The checks cover lifecycle/error cleanup, dependency handling,
 inheritance/isolation, import validation, simulated reloads, settings actions,
 combat deferral, startup during combat, absent specializations, viewport geometry,
@@ -417,7 +480,7 @@ minimap metadata/zoom/restoration and conservative button collection. Quest chec
 cover watch/selection consistency, filters/sorting/pagination, delayed metadata,
 expiration, bounded scans, subscriber cleanup, map/waypoint guards, profile scopes,
 read-only combat data, settings actions and native tracker restoration. There are
-121 passing checks in build 0.7.1, including tool profile scopes/exports, secure
+141 passing checks in build 0.8, including tool profile scopes/exports, secure
 handler snippets, manual cast/double-click behavior, channel/key/CVar restoration,
 delayed vendor transactions, exclusions, acceptance/loot guards and native cell reuse.
 Messenger checks cover bounded storage/retention, character separation, profile
@@ -430,6 +493,13 @@ test calls the user's live game chat or messages another person.
 The removal compatibility check ensures old enabled announcement preferences
 survive loading/export/import without a module, settings page or spell-driven
 output. The original 21 announcement checks are archived with the removed code.
+
+The 20 character checks cover native averages, spec/role sources, plain/secret/
+failed stats, item links/metadata/enhancements, comparisons, set signatures and
+ignored slots, manual-action gates, API failures, delayed/bounded requests, live
+boundary invalidation, layout/scrolling, native tooltip/cursor/modified-click
+controls, commands/settings, profile scopes/export isolation and failure cleanup.
+All equipment APIs in these checks are mocks; no actual game equipment was moved.
 
 The mock does not prove actual frame rendering, protected-action behavior,
 Blizzard template availability or compatibility with other addons. Those require
@@ -458,3 +528,10 @@ the [live checklist](VALIDATION.md).
 - [Current chat APIs and whisper event fields](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_APIDocumentationGenerated/ChatInfoDocumentation.lua)
 - [Current Battle.net APIs and stable account metadata](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_APIDocumentationGenerated/BattleNetDocumentation.lua)
 - [Native tell composer utilities](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_ChatFrameBase/Shared/ChatFrameUtil.lua)
+
+- [Native character stat sources and item-level display](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_UIPanels_Game/Mainline/PaperDollFrame.lua)
+- [Unit stat fields and restriction metadata](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_APIDocumentationGenerated/UnitDocumentation.lua)
+- [Item metadata, gems, modifiers and data loading](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_APIDocumentationGenerated/ItemDocumentation.lua)
+- [Equipment sets, ignored slots and swap events](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_APIDocumentationGenerated/EquipmentManagerDocumentation.lua)
+- [Specialization role and primary-stat metadata](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_APIDocumentationGenerated/SpecializationInfoDocumentation.lua)
+- [Current item-string fields and quality-color changes](https://warcraft.wiki.gg/wiki/ItemLink)

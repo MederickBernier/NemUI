@@ -7,7 +7,7 @@ features into one coordinated addon. Spell announcements are outside the active
 release plan. It is named
 for **N**eiwa, **E**lunarÿa and **M**aranzya.
 
-## Current build: 0.7.1-dev
+## Current build: 0.8.0-dev
 
 ### Revised priorities
 
@@ -15,7 +15,8 @@ RSA replacement is no longer a release goal. Its module, settings and commands
 have been removed from this build. The phase 0.7 work remains recorded in Git;
 its implementation history below does not make it an active milestone.
 Character stats and gear, bags, bank/alt inventory, and previously deferred tools
-now take priority. These additions are planned, not implemented. See the
+now take priority. Character stats/gear have an implementation and mocked
+coverage in 0.8; the following additions remain planned. See the
 [settings review and revised scope](Docs/CHARACTER-INVENTORY-PLAN.md) for evidence,
 boundaries and acceptance checks.
 
@@ -53,19 +54,24 @@ its specialist addons.
 - [x] Add Messenger settings and /nemui messages / messenger commands.
 - [x] Remove the announcement runtime/settings/commands while preserving phase 0.7 in Git history.
 - [x] Retain older announcement profile data as inert preferences; check load/import compatibility.
-- [x] Execute 121 Lua 5.1 behavioral checks; whisper sends remain mocked.
+- [x] Add optional current-player stats/gear views with native averages, durability and reported enhancement details.
+- [x] Add explicit raw item comparisons, reviewed manual native equipment sets and bounded item-data requests.
+- [x] Add scoped Character settings and /nemui character / stats / gear commands.
+- [x] Execute 141 Lua 5.1 behavioral checks; chat and equipment actions remain mocked.
 - [ ] Verify the current build loads and renders correctly in the actual game on all three characters.
 
-The core, profiles, layout, quests, fishing, conveniences and messenger are implemented.
+The core, profiles, layout, quests, fishing, conveniences, messenger and character
+stats/gear panel are implemented.
 New modules start disabled. Original addon profiles have not been imported.
-Character/stats panels and inventory tools are planned next. Broader non-quest
+Bags and bank/alt inventory are planned next. DR calculations/optimization remain deferred. Broader non-quest
 tracker categories remain with Blizzard or existing addons.
 The manifest targets the local client's saved interface version, 120107.
 
-Phases 0.2 through 0.6 remain in the active build with automated coverage.
+Phases 0.2 through 0.6 and phase 0.8 are in the active build with automated coverage.
 The phase 0.7 announcement implementation is archived at `3915bff`; removal is
-recorded at `7b0bc88`. In-game layout, quest, fishing, convenience and messaging
-acceptance remains pending, including secure input and actual WorldFrame resizing.
+recorded at `7b0bc88`. In-game layout, quest, fishing, convenience, messaging
+and character acceptance remains pending, including equipment actions, secure
+input and actual WorldFrame resizing.
 See [README.md](README.md), [development notes](Docs/DEVELOPMENT.md) and
 [validation checklist](Docs/VALIDATION.md).
 
@@ -100,12 +106,15 @@ See [README.md](README.md), [development notes](Docs/DEVELOPMENT.md) and
 | Core/Whispers.lua | Player/Battle.net identities, native event capture and manual send tracking. |
 | Modules/Messenger.lua / MessengerUI.lua | Redacted lifecycle, conversation window and unread notifications. |
 | Options/Messenger.lua | Messenger layout, history privacy and reviewed clearing. |
+| Core/Character.lua | Plain-value current-player stats, equipped items, comparisons and set signatures. |
+| Modules/Character.lua / CharacterUI.lua | Scoped lifecycle, separate panel, bounded refresh and manual equipment actions. |
+| Options/Character.lua | Character layout, stat groups/order and available gear details. |
 | Tests/ | Lua 5.1 behavioral checks with an explicit WoW API mock. |
 | ROADMAP.md | Feature inventory, implementation phases and acceptance criteria. |
 
 For the first in-game check, restart WoW if it was already open when the folder
 was created, check NemUI in the AddOns list, log in and type `/nemui`. The expected
-response opens the settings window. `/nemui status` reports version 0.7.1-dev,
+response opens the settings window. `/nemui status` reports version 0.8.0-dev,
 active profile and module status. There is no automatic startup message.
 Reload and run `/nemui status` again;
 check for errors with the existing BugGrabber/BugSack tools.
@@ -135,7 +144,7 @@ are called out explicitly.
 ### Core, settings and profiles
 
 - [x] Central module registry with dependency ordering, enable/disable, error isolation and cleanup.
-- [x] Settings window with Overview, Modules, Profiles, Viewport, Minimap, Quests, Tools and Messenger pages.
+- [x] Settings window with Overview, Modules, Profiles, Viewport, Minimap, Quests, Tools, Messenger and Character pages.
 - [ ] Searchable settings as the number of options grows.
 - [x] Named base profiles with account, character and specialization scopes.
 - [x] Copy, export, import and reset profiles; reset individual modules by scope.
@@ -164,7 +173,7 @@ are called out explicitly.
 - [ ] Optional self-highlight and achievement-tracker enhancements.
 - [ ] Tooltips with class styling, item level, inspect-cache details, mount
   identification and collection status where supported.
-- [ ] Character/gear/stat presentation is now an active planned feature; see the
+- [x] Character/gear/stat presentation is implemented as an independent panel; see the
   dedicated section below rather than treating the unused Essence profile as its specification.
 
 ### Minimap and quick information
@@ -273,15 +282,16 @@ outcome adapters are required for the revised release.
 - [ ] Small world-content/Delves summary widgets if the tracker/browser leave
   useful gaps after the core modules are finished.
 
-### Character stats and equipment: active planned scope
+### Character stats and equipment: implemented with live acceptance pending
 
-- [ ] Optional character panel with equipped items and available item-level data.
-- [ ] Primary/secondary stats with rating and percentage shown distinctly.
-- [ ] Useful defense/general stats with role/spec-aware display preferences.
-- [ ] Per-slot durability, available gem/enchant details and explicit unknown states.
-- [ ] Manual native equipment-set actions and factual item comparisons.
+- [x] Optional character panel with equipped items and available item-level data.
+- [x] Primary/secondary stats with rating and percentage shown distinctly.
+- [x] Useful defense/general stats with role/spec-aware display preferences.
+- [x] Per-slot durability, native tooltips, reported gem names/enchant IDs and explicit unknown states.
+- [x] Reviewed manual native equipment-set actions and raw item comparisons without upgrade rankings.
 - [ ] Diminishing-return explanations only after current rules and displayed values are verified.
-- [ ] Shared layout/theme/profile controls and reversible ownership of the native character UI.
+- [x] Shared layout/theme/profile controls; native character UI remains untouched.
+- [ ] Validate current stats, forms, gear changes, tooltip/input behavior and equipment sets on all three characters.
 
 Stat optimization, simulated upgrade rankings and a photo/transmog studio remain
 separate specialist tasks; a displayed stat difference is not a DPS prediction.
@@ -317,7 +327,7 @@ after its stated behavior is implemented and the relevant game checks have passe
 | 0.5: Fishing and conveniences | Fishing, vendor/quest/loot, acceptance, interface and reagent tools plus settings implemented; 90 checks pass overall. | Live secure input, transactions, exclusions, modifier behavior and restoration are verified before existing addons are retired. |
 | 0.6: Messenger | Conversation window, player/Battle.net transport, privacy/retention, drafts, notifications and settings implemented; 120 checks pass overall with mocked sends only. | Deliberate live send/receive, privacy/reload, links and restriction transitions pass; native handling remains intact. |
 | 0.7: Announcements (archived) | Original cast-observation implementation and 141-check baseline retained in Git history. | No longer a release requirement; no further RSA parity work planned. |
-| 0.8: Character and stats | Character panel, stats, item levels, durability and available gear details. | Values match native data on the three characters; unavailable data stays explicit and native UI restoration works. |
+| 0.8: Character and stats | Separate player panel, guarded stats/gear, comparisons, manual sets and scoped settings implemented; 141 checks pass overall with mocked actions. | Values match native data on the three characters; unavailable data stays explicit and native controls remain usable. |
 | 0.9: Bags | Bags window, search, display categories, indicators and deliberate native item actions. | No item loss or stale slot actions; native cursor, locks, confirmations, combat and disable behavior pass live checks. |
 | 0.10: Bank and alt inventory | Character/Warband views and bounded dated snapshots/search. | Access gates work; offline data is labeled, locations are not double-counted and snapshots stay outside profile exports. |
 | 0.11: Deferred gameplay tools | Resource bars, native cooldown layout, selected talent conveniences, Vault and tracker gaps. | Each capability has a scoped implementation and independent current-client/live acceptance. |

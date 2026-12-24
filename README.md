@@ -3,8 +3,8 @@
 Your interface. Your way.
 
 NemUI is a modular Retail WoW interface suite named for Neiwa, Elunarÿa and
-Maranzya. Version **0.7.1-dev** provides the core, profiles, layout, quest tools,
-fishing, conveniences and the optional whisper messenger.
+Maranzya. Version **0.8.0-dev** provides the core, profiles, layout, quest tools,
+fishing, conveniences, whisper messenger and an optional character stats/gear panel.
 
 The active roadmap now prioritizes **character stats/gear, bags and bank/alt
 inventory**, followed by previously deferred tools. RSA replacement has been
@@ -25,6 +25,9 @@ button or **Options > AddOns > NemUI > Open NemUI**.
 | `/nemui tools` | Open fishing and convenience settings. |
 | `/nemui fish` | Start/end a fishing session; open settings if the module is disabled. |
 | `/nemui messages` or `/nemui messenger` | Toggle conversations; open Messenger settings if disabled. |
+| `/nemui character` | Toggle the character panel; open Character settings if disabled. |
+| `/nemui stats` or `/nemui gear` | Open the matching character view; open settings if disabled. |
+| `/nemui character settings` | Open Character settings. |
 | `/nemui status` | Print readiness, current profile/scope and module/error counts. |
 | `/nemui version` | Print the development version. |
 | `/nemui help` | List commands. |
@@ -45,9 +48,83 @@ the slash command and native settings entry remain available.
 - **Quests:** configure tracker layout/behavior and world-quest list layout.
 - **Tools:** Fishing, Vendor, Quests / loot, and Other tools sections.
 - **Messenger:** window layout, opening/notification behavior and history privacy.
+- **Character:** panel layout, stat groups/order, role selection and gear details.
 
 The window is draggable by its header and closes with Escape. It scales down to
 fit the screen when necessary. Its position is session-only in this build.
+
+## Phase 0.8: character stats and gear
+
+Restart WoW after adding the new runtime files. Open `/nemui character`, enable
+**Character stats and gear** in settings, then run the command again to open the
+panel. It starts disabled and closed. `/nemui stats` and `/nemui gear` open a
+specific view. `/nemui character settings` always opens its settings page.
+
+The panel is separate from the native character window. Its normal key binding,
+equipment controls and other addons remain available. **Native character** opens
+the normal window through a deliberate click. No existing addon is disabled.
+
+| View | What it provides |
+|---|---|
+| Stats | Current primary attributes, maximum health, secondary effects/ratings, armor and selected defense/general values. |
+| Gear | 18 equipped slots, available item levels/durability, native hover tooltips and reported enhancements. |
+| Compare items | A manually entered/dropped item link compared with the selected equipped slot. |
+| Equipment sets | Native named sets, available item counts, deliberate selection and a manual Equip action. |
+
+Stats use the current player's available native values. **Select primary/defense
+rows by spec and role** shows the current primary attribute plus Stamina and shows
+block/dodge/parry rows for tanks. Turn it off to show all primary/defense rows.
+Crit/haste labels distinguish melee, ranged or spell sources; spell crit uses the
+lowest exposed spell-school chance. Mastery shows its effect percentage.
+Versatility separates damage/healing from damage reduction. Ratings occupy their
+own column. Current movement is reported in yards/second. Missing/secret/erroring
+values are **Unavailable**, never filled from an older successful observation.
+Diminishing-return calculations are explicitly unavailable in this build.
+
+The header distinguishes native equipped, overall and PvP item-level averages;
+these are API values, not a custom gear score or the native frame's minimum-level
+clamp. Per-slot levels use the actual item link. Empty slots, loading data and
+unavailable data are separate states. Durability is displayed only when a valid
+current/maximum pair is exposed; otherwise it is unavailable.
+
+Select a gear slot for its detail area; hover for the native item tooltip and use
+native modified-click handling for links/previews. The detail area can show the
+permanent enchant ID from the observed item link and gem names exposed by the
+client. An empty enhancement field is not an eligibility test or a missing-enchant/
+missing-socket warning. Temporary enchants and full enhancement descriptions stay
+with the native tooltip. Old tooltips close when character data changes.
+
+To compare, choose a slot in Gear or cycle **Against** on Compare items, then paste
+an item link/item: string or drop an item onto the field and click **Compare**.
+The drop reads its link and clears the cursor; it does not equip the item. The
+result subtracts the equipped item's reported bonuses from the candidate's for
+12 selected stat keys, plus item level when known. Other modifiers, slot/unique/
+two-hand rules, set bonuses, socket effects and derived character performance
+are not assessed. This is not an upgrade recommendation. Relevant gear/spec/form/
+restriction changes invalidate the comparison; enter/compare again after data loads.
+
+Equipment sets must be selected before **Equip selected set** is available. A
+click rechecks the current character/spec/profile, set name/contents/ignored slots,
+missing items, native permissions, item locks, cursor and pending swap/combat state.
+Changed or unavailable data requires another review. A permitted click calls the
+native equip API once; nothing is queued, auto-selected by spec or retried. The
+native character window owns creating, editing and deleting sets. No development
+check performed an actual game equipment swap.
+
+Character settings control width/height, position/lock, font size, class/accent
+color, viewport clearance, combat hiding, stat group switches/order and gear
+observations. These preferences follow account/character/spec scope. The panel
+scales down to fit available bounds and suspends with hidden UI/cinematics/Edit
+Mode. Settings/profile changes can close it; open it again with the commands.
+Observed stats/items/comparisons/set selections are session data, outside profile
+exports. Disabling the module hides its panel and clears its observations/events/
+timers; the native character window has not been modified.
+
+Data events coalesce while the window is visible. A hidden panel does not poll or
+scan gear. Item-data requests are bounded and deduplicated. **Refresh** rereads
+current values and allows a manual retry if an item failed to load. Actual
+rendering, forms, restrictions and equipment actions still require the
+[live checklist](Docs/VALIDATION.md).
 
 ## Build 0.7.1: revised scope
 
@@ -58,8 +135,8 @@ remain inert data, so loading/importing an older profile neither activates the
 removed feature nor requires deleting the rest of that profile.
 
 Restart WoW to unload code from an already-running session. Existing RSA and
-other addon settings have not been changed. Character stats, bags and bank/alt
-inventory are planned next, followed by the deferred tools listed in the roadmap.
+other addon settings have not been changed. Character stats/gear are implemented
+in 0.8; bags and bank/alt inventory follow, then the deferred tools in the roadmap.
 
 ## Phase 0.6: whisper messenger
 
@@ -415,13 +492,14 @@ Implemented: core/profile foundation, settings, launcher, viewport panels, optio
 world-view resizing, minimap layout/widgets/zoom, button drawer, quest objective
 tracker and world-quest browser with shared native tracking/map actions, fishing
 sessions, vendor/quest/loot helpers, acceptance and interface conveniences, and
-the native crafting-order reagent enhancement and whisper messenger.
+the native crafting-order reagent enhancement, whisper messenger and character
+stats/gear panel with raw item comparisons and manual equipment sets.
 
-Not yet implemented: character/stats panels, bags and bank/alt inventory,
+Not yet implemented: bags and bank/alt inventory, stat optimization/DR calculations,
 broader non-quest tracker categories and later convenience extensions. Existing addon
 settings and enabled states have not been changed.
 
-**121 Lua 5.1 checks pass.** They cover data and mocked API behavior, not actual
+**141 Lua 5.1 checks pass.** They cover data and mocked API behavior, not actual
 rendering, protected actions, taint or live client restrictions. Follow the
 [in-game checklist](Docs/VALIDATION.md) before treating the build as validated.
 
