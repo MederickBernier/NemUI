@@ -10,6 +10,12 @@ bank/alt inventory and later tools remain planned. The announcement module,
 settings and commands have been removed in `7b0bc88`; the previous full build
 remains available at commit `3915bff`. Existing addons and WTF settings are unchanged.
 
+Build 0.9.1 makes supported native controls use enabled NemUI replacements by
+default: bag keys/buttons, the character key/micro-menu and covered objectives.
+Future phases follow this suite behavior, preserve native access to unfinished
+features, and offer an opt-out. Module enable choices remain unchanged; 173 mocked
+checks pass overall, with live integration acceptance still pending.
+
 The review uses installed addon descriptions, the three characters' AddOns.txt
 files, and selected character/stat/talent/interface SavedVariables. An enabled
 flag is a saved preference, not proof of runtime loading or frequent use. Missing
@@ -63,7 +69,8 @@ the current player's factual values rather than an inspect database or optimizer
   protection/combat rules. Item comparisons report available differences rather
   than promise an upgrade or simulated performance gain.
 - Configurable groups, order, size and class tint; account/character/spec choices.
-  Begin with a separate panel so native character controls remain available.
+  The owned panel uses native character entry points by default when enabled;
+  original Reputation, Currencies and equipment-management access remain available.
 
 Diminishing-return math requires its own current-client rules check. Leave an
 explanation unavailable until its inputs, thresholds and applicability have been

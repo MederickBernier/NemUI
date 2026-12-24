@@ -3,13 +3,27 @@
 Your interface. Your way.
 
 NemUI is a modular Retail WoW interface suite named for Neiwa, Elunarÿa and
-Maranzya. Version **0.9.0-dev** provides the core, profiles, layout, quest tools,
+Maranzya. Version **0.9.1-dev** provides the core, profiles, layout, quest tools,
 fishing, conveniences, whisper messenger, character stats/gear and optional bags.
 
 The active roadmap now prioritizes **character stats/gear, bags and bank/alt
 inventory**, followed by previously deferred tools. RSA replacement has been
 dropped as a release goal and removed from the loaded build. See the
 [revised scope and settings review](Docs/CHARACTER-INVENTORY-PLAN.md).
+
+## Suite integration
+
+Enabled modules use supported native controls by default: bag keys/buttons open
+NemUI Bags, the character key/button opens NemUI Gear, and covered objectives use
+NemUI Tracker. Minimap and viewport already work on the native surfaces. Each
+replacement has an opt-out or native fallback. The world-quest browser supplements
+the full quest journal; the normal journal control keeps regular quests accessible.
+
+Build 0.9.1 updates these three replacement preferences once across existing
+named, character and specialization profiles, including legacy imports. Module
+enable choices and other addon settings stay unchanged. Later explicit opt-outs
+are preserved, including in new exports. New modules still start disabled.
+Restart WoW for the added runtime file, then enable the modules you want.
 
 ## Open settings
 
@@ -28,6 +42,7 @@ button or **Options > AddOns > NemUI > Open NemUI**.
 | `/nemui character` | Toggle the character panel; open Character settings if disabled. |
 | `/nemui stats` or `/nemui gear` | Open the matching character view; open settings if disabled. |
 | `/nemui character settings` | Open Character settings. |
+| `/nemui character native` | Close NemUI Character and open the original character window. |
 | `/nemui bags` | Toggle carried bags; open Bags settings if disabled. |
 | `/nemui bags settings` | Open Bags settings. |
 | `/nemui bags native` | Close NemUI bags and open the native/current original bag controls. |
@@ -110,7 +125,7 @@ does not infer appearance-wide, pet, mount, toy or other collection ownership.
 Native tooltips provide their normal additional details. No auto-delete path or
 second junk seller is added.
 
-**Route native bag open/close** is a separate opt-in, off by default. It routes
+**Use NemUI for native bag controls** is on by default when Bags is enabled. It routes
 held-bag open/toggle/close functions, so existing keyboard/bag-button calls can
 use NemUI without rewriting saved key bindings. Combat, bank, restricted/UI-hidden
 contexts and non-carried bag requests fall through to the captured native
@@ -147,9 +162,13 @@ Restart WoW after adding the new runtime files. Open `/nemui character`, enable
 panel. It starts disabled and closed. `/nemui stats` and `/nemui gear` open a
 specific view. `/nemui character settings` always opens its settings page.
 
-The panel is separate from the native character window. Its normal key binding,
-equipment controls and other addons remain available. **Native character** opens
-the normal window through a deliberate click. No existing addon is disabled.
+With Character enabled, the normal character key and micro-menu button open
+NemUI's Gear view, and toggle it closed when already open. Saved bindings remain
+unchanged. **Replace native character controls** can be turned off for a
+standalone panel. **Reputation**, **Currencies**, **Native character** and
+`/nemui character native` open the original views. Unsupported tabs, combat and
+unavailable character-panel permissions fall back to native handling. No existing
+addon is disabled.
 
 | View | What it provides |
 |---|---|
@@ -205,7 +224,7 @@ scales down to fit available bounds and suspends with hidden UI/cinematics/Edit
 Mode. Settings/profile changes can close it; open it again with the commands.
 Observed stats/items/comparisons/set selections are session data, outside profile
 exports. Disabling the module hides its panel and clears its observations/events/
-timers; the native character window has not been modified.
+timers; it releases its native-control routing while preserving later writers.
 
 Data events coalesce while the window is visible. A hidden panel does not poll or
 scan gear. Item-data requests are bounded and deduplicated. **Refresh** rereads
@@ -431,14 +450,13 @@ visibility and mouseover fading in **Tracker layout / Tracker behavior**. Unlock
 the header to drag it; the top -/+ button collapses the list. Collapsed groups
 and the folded state last for this session. Layout and behavior save per scope.
 
-**Blizzard's tracker stays visible by default.** NemUI currently covers quest
-objectives, including available bonus objectives. Achievement, recipe, scenario,
-Delve/Mythic+ and quest-item controls still rely on Blizzard or existing addons.
-The optional **Hide Blizzard tracker outside instances** hides the whole native
-tracker, including those controls. It restores native visibility in instances,
-on layout suspension and when disabled; protected restoration waits for combat
-to end. Known competing tracker managers prevent suppression. Check this option
-in game before relying on it.
+**Replace supported Blizzard objectives** is on by default when Tracker is
+enabled. NemUI owns covered quest objectives outside instances. Active additional
+objective types, quest-item buttons, instances, unknown coverage and known tracker
+managers keep the native tracker in charge and hide NemUI's tracker. Achievement,
+recipe and scenario/Delve/Mythic+ features remain native. Layout suspension and
+disable restore native visibility; protected restoration waits for combat to end.
+Turn replacement off for a standalone tracker. Verify these transitions in game.
 
 ### World-quest list
 
@@ -587,7 +605,7 @@ Not yet implemented: bank/alt inventory, stat optimization/DR calculations,
 broader non-quest tracker categories and later convenience extensions. Existing addon
 settings and enabled states have not been changed.
 
-**163 Lua 5.1 checks pass.** They cover data and mocked API behavior, not actual
+**173 Lua 5.1 checks pass.** They cover data and mocked API behavior, not actual
 rendering, protected actions, taint or live client restrictions. Follow the
 [in-game checklist](Docs/VALIDATION.md) before treating the build as validated.
 

@@ -137,6 +137,7 @@ profiles from lifecycle callbacks: a profile application is already in progress.
 ```text
 NemUIDB
   schemaVersion = 2
+  nativeReplacementVersion = 1
   profiles[profileName]
     general
     modules[moduleID] = { enabled, options }
@@ -153,11 +154,23 @@ false values are preserved. Overrides are sparse and independent per named
 profile. Migration works on a copy before replacing the saved database; invalid
 or newer schema data is retained and initialization stops with an error.
 
+Build 0.9.1 adds nativeReplacementVersion=1 within schema 2. After validation on
+a copy, a one-time migration sets Bags/Character nativeRouting and Tracker
+hideBlizzard to true across all named profiles and character/spec layers. Missing
+options inherit the new defaults. Enable flags and unrelated preferences remain
+unchanged. Later explicit false choices are preserved. Invalid or newer migration
+metadata rejects initialization without replacing the original saved database.
+
 The `NEMUI1:` export format uses typed length-prefixed data with limits of 64 KB,
 2048 table entries and depth 12. It supports tables, finite numbers, strings and
 booleans. It rejects executable data, duplicate keys, cycles, malformed tokens
 and trailing data. Unknown module settings can survive import/export for future
 modules; known module options are validated before storage.
+
+The format-1 export root includes nativeReplacementVersion=1. Legacy imports
+without this marker receive the same replacement defaults after option validation;
+new exports preserve standalone opt-outs. Invalid/newer markers reject the import
+before a named profile is stored.
 
 ## Layout service and native ownership
 
@@ -243,13 +256,16 @@ OnUpdate throttled to 0.1 seconds only while fading is enabled; cleanup removes 
 Browser countdown rendering uses a module-owned five-second timer while open.
 Map hooks are passive and guarded by module state and map scope.
 
-The tracker leaves Blizzard's ObjectiveTrackerFrame visible by default. Optional
-whole-frame suppression snapshots explicit visibility, observes later show/hide
-requests through guarded hooks, and restores in instances, during suspension or
-on teardown. Combat restoration uses Layout's queue. Known tracker managers block
-suppression. This is not a replacement for native achievements, scenario/Delve/
-Mythic+ modules or secure quest-item buttons. Do not disable those workflows by
-default or claim they have been implemented.
+Enabled Tracker defaults to replacement mode. NativeFallback checks instance
+context, known owners and ObjectiveTrackerFrame.modules through guarded HasContents
+calls. Active unknown/additional modules or unavailable coverage use native UI.
+Watched quest coverage uses QuestUtil.QuestShowsItemByIndex with fresh log indices
+and completion state; quest-item controls or unknown results also use native UI.
+Fallback hides NemUI's tracker, keeping one owner. Supported coverage snapshots
+explicit native visibility before suppressing the root. Guarded show/hide hooks
+and a coalesced native Update observer reevaluate ownership. Suspension/teardown
+restore the snapshot, with protected restoration queued until after combat.
+Achievements, scenario/Delve/Mythic+ and quest-item buttons remain native features.
 
 ## Fishing and convenience modules
 
@@ -426,8 +442,8 @@ items before one UseEquipmentSet call. Failure text is generic. Selection is
 cleared after a submitted action; native swap events refresh observations rather
 than retrying. Creating/editing/deleting sets remains native UI work.
 
-Modules/CharacterUI.lua uses a separate named window without replacing/reparenting
-native character frames or bindings. It has Stats, Gear, Compare items and
+Modules/CharacterUI.lua uses an owned window without reparenting native character
+frames or rewriting bindings. It has Stats, Gear, Compare items and
 Equipment sets views; all potentially long content has scrolling/paging. Layout
 uses the configured dimensions and a fit scale within content bounds, preserves
 normalized position, and suspends with shared layout state. Gear hover/modified
@@ -435,6 +451,17 @@ clicks recheck the current slot link, and data changes dismiss an owned tooltip.
 Drop reads a native cursor item link and clears the cursor without an equip action.
 Callbacks use a redacting Guard; unexpected failures stop the module. Partial
 window failures hide tracked resources and require reload before another enable.
+
+Modules/CharacterRouting.lua leases ToggleCharacter by default when enabled.
+Only PaperDollFrame requests with recognized arguments route to NemUI Gear;
+onlyShow is honored. Combat, unavailable game-rule permission, pending profiles,
+suspension, unsupported tabs or a failed open fall back to the captured original.
+NativeCharacter uses a nesting guard to reach original Reputation, Currencies or
+PaperDoll views. Per-object native frame observers close an overlapping NemUI
+window; micro-button hooks maintain pressed state and become inert after disable
+or object replacement. Later function writers are preserved and cause yielding.
+Release restores only still-owned references, deferring protected writes in combat.
+Standalone mode can still work when the native permission API is absent.
 
 Options/Character.lua supplies layout and stat/gear preferences plus permutation-
 validated group ordering in existing profile scopes. Only preferences are saved
@@ -493,7 +520,7 @@ reviews details without using an item. Long details scroll; the shared layout
 provides bounds/suspension and a fit scale. Native frames are not reparented or
 reskinned. Unexpected UI/model exceptions use a redacting Guard and module cleanup.
 
-Modules/BagsRouting.lua is an optional, default-off lease on nine held-bag
+Modules/BagsRouting.lua is a default-on lease for enabled Bags on nine held-bag
 open/toggle/close functions. Captured originals execute through a nesting guard,
 so native fallbacks cannot re-enter NemUI via another routed function. Combat,
 bank/non-carried bags, inaccessible UI and unknown inputs use that native path.
@@ -556,7 +583,7 @@ minimap metadata/zoom/restoration and conservative button collection. Quest chec
 cover watch/selection consistency, filters/sorting/pagination, delayed metadata,
 expiration, bounded scans, subscriber cleanup, map/waypoint guards, profile scopes,
 read-only combat data, settings actions and native tracker restoration. There are
-163 passing checks in build 0.9, including tool profile scopes/exports, secure
+173 passing checks in build 0.9.1, including tool profile scopes/exports, secure
 handler snippets, manual cast/double-click behavior, channel/key/CVar restoration,
 delayed vendor transactions, exclusions, acceptance/loot guards and native cell reuse.
 Messenger checks cover bounded storage/retention, character separation, profile
@@ -570,7 +597,7 @@ The removal compatibility check ensures old enabled announcement preferences
 survive loading/export/import without a module, settings page or spell-driven
 output. The original 21 announcement checks are archived with the removed code.
 
-The 20 character checks cover native averages, spec/role sources, plain/secret/
+The original 20 character checks cover native averages, spec/role sources, plain/secret/
 failed stats, item links/metadata/enhancements, comparisons, set signatures and
 ignored slots, manual-action gates, API failures, delayed/bounded requests, live
 boundary invalidation, layout/scrolling, native tooltip/cursor/modified-click
@@ -584,6 +611,11 @@ reviewed sorting, vendor protection, request bounds, combat/UI/native fallback,
 conflicts, routing ownership/restoration/nesting, later writers, rule/profile
 exports, settings and redacted failures. Native item handlers are contract mocks;
 no actual item was used, equipped, sold, split, moved or sorted by these checks.
+
+Ten suite-integration checks add one-time migration across layers, invalid/newer
+metadata retention, legacy/new profile sharing, native character toggle/onlyShow/
+micro-button state, native tabs/escape, combat/permission/late-writer/error cleanup,
+and tracker additional-objective/unknown/quest-item fallback with resumption.
 
 The mock does not prove actual frame rendering, protected-action behavior,
 Blizzard template availability or compatibility with other addons. Those require
@@ -614,6 +646,10 @@ the [live checklist](VALIDATION.md).
 - [Native tell composer utilities](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_ChatFrameBase/Shared/ChatFrameUtil.lua)
 
 - [Native character stat sources and item-level display](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_UIPanels_Game/Mainline/PaperDollFrame.lua)
+- [Native character toggle and original tabs](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_UIPanels_Game/Mainline/CharacterFrame.lua)
+- [Native character micro-menu controls](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_MicroMenu/Mainline/MainMenuBarMicroButtons.lua)
+- [Objective-tracker module coverage](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerContainer.lua)
+- [Native quest-item control eligibility](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_ObjectiveTracker/Blizzard_QuestObjectiveTracker.lua)
 - [Unit stat fields and restriction metadata](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_APIDocumentationGenerated/UnitDocumentation.lua)
 - [Item metadata, gems, modifiers and data loading](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_APIDocumentationGenerated/ItemDocumentation.lua)
 - [Equipment sets, ignored slots and swap events](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_APIDocumentationGenerated/EquipmentManagerDocumentation.lua)

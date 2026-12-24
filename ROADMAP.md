@@ -7,7 +7,17 @@ features into one coordinated addon. Spell announcements are outside the active
 release plan. It is named
 for **N**eiwa, **E**lunarÿa and **M**aranzya.
 
-## Current build: 0.9.0-dev
+## Current build: 0.9.1-dev
+
+### Suite behavior
+
+Enabled replacement modules should use the game's existing entry points or native
+surfaces by default. Provide a standalone opt-out, reversible ownership and native
+access for unfinished features. Keep one visible owner for the covered workflow.
+Apply this rule to future bank, resource, cooldown and talent work as its supported
+scope permits. A narrower browser must not take over a broader workflow: the
+world-quest list supplements the full quest journal. Existing module choices and
+other addons' enabled states remain user preferences.
 
 ### Revised priorities
 
@@ -59,9 +69,12 @@ its specialist addons.
 - [x] Add scoped Character settings and /nemui character / stats / gear commands.
 - [x] Add a unified carried-bags window with literal search, filters, scoped favorites/categories and available item indicators.
 - [x] Delegate guarded native item actions, protect delayed splits and review manual native sorting.
-- [x] Add opt-in reversible native bag routing, ownership checks and native fallback.
+- [x] Route native bag controls to enabled Bags by default, with reversible ownership and fallback.
 - [x] Add Bags settings and /nemui bags / settings / native commands.
-- [x] Execute 163 Lua 5.1 behavioral checks; chat, equipment and bag actions remain mocked.
+- [x] Route character key/micro-menu controls to enabled Character, preserving native unsupported views.
+- [x] Replace covered native objectives by default, retaining native quest-item and additional-objective workflows.
+- [x] Migrate existing profiles and legacy imports once without changing module enable choices.
+- [x] Execute 173 Lua 5.1 behavioral checks; chat, equipment and bag actions remain mocked.
 - [ ] Verify the current build loads and renders correctly in the actual game on all three characters.
 
 The core, profiles, layout, quests, fishing, conveniences, messenger, character
@@ -96,7 +109,7 @@ See [README.md](README.md), [development notes](Docs/DEVELOPMENT.md) and
 | Core/Quests.lua | Shared quest model, native watches and bounded map scanning. |
 | Core/QuestActions.lua | Native quest selection, tracking, map and waypoint actions. |
 | Core/QuestViews.lua / QuestUI.lua | Filtering, sorting, grouping and reusable quest UI. |
-| Modules/Tracker.lua | Quest objectives and optional native tracker suppression. |
+| Modules/Tracker.lua | Quest objectives, native coverage checks and single-owner fallback. |
 | Modules/WorldQuests.lua | Paginated world-quest browser with live filters. |
 | Options/Quests.lua | Quest layout and behavior controls. |
 | Core/Tools.lua | Plain-value helpers, modifier guards and reversible CVar leases. |
@@ -111,18 +124,19 @@ See [README.md](README.md), [development notes](Docs/DEVELOPMENT.md) and
 | Modules/Messenger.lua / MessengerUI.lua | Redacted lifecycle, conversation window and unread notifications. |
 | Options/Messenger.lua | Messenger layout, history privacy and reviewed clearing. |
 | Core/Character.lua | Plain-value current-player stats, equipped items, comparisons and set signatures. |
-| Modules/Character.lua / CharacterUI.lua | Scoped lifecycle, separate panel, bounded refresh and manual equipment actions. |
+| Modules/Character.lua / CharacterUI.lua | Scoped lifecycle, replacement window, bounded refresh and manual equipment actions. |
+| Modules/CharacterRouting.lua | Native character controls, original-view escape and reversible ownership. |
 | Options/Character.lua | Character layout, stat groups/order and available gear details. |
 | Core/Bags.lua | Bounded carried-slot reads, identity matching, categories/filtering and shared vendor protection. |
 | Modules/Bags.lua / BagsUI.lua | Native item-button window, fresh action guards, reviewed sorts and transient state. |
-| Modules/BagsRouting.lua | Optional function leases, whole-call native fallback and later-writer preservation. |
+| Modules/BagsRouting.lua | Default native-control leases, whole-call fallback and later-writer preservation. |
 | Options/Bags.lua | Bag layout/ownership, indicators and category-order controls. |
 | Tests/ | Lua 5.1 behavioral checks with an explicit WoW API mock. |
 | ROADMAP.md | Feature inventory, implementation phases and acceptance criteria. |
 
 For the first in-game check, restart WoW if it was already open when the folder
 was created, check NemUI in the AddOns list, log in and type `/nemui`. The expected
-response opens the settings window. `/nemui status` reports version 0.9.0-dev,
+response opens the settings window. `/nemui status` reports version 0.9.1-dev,
 active profile and module status. There is no automatic startup message.
 Reload and run `/nemui status` again;
 check for errors with the existing BugGrabber/BugSack tools.
@@ -298,7 +312,7 @@ outcome adapters are required for the revised release.
 - [x] Per-slot durability, native tooltips, reported gem names/enchant IDs and explicit unknown states.
 - [x] Reviewed manual native equipment-set actions and raw item comparisons without upgrade rankings.
 - [ ] Diminishing-return explanations only after current rules and displayed values are verified.
-- [x] Shared layout/theme/profile controls; native character UI remains untouched.
+- [x] Shared layout/theme/profile controls and default native character entry-point routing with original-view access.
 - [ ] Validate current stats, forms, gear changes, tooltip/input behavior and equipment sets on all three characters.
 
 Stat optimization, simulated upgrade rankings and a photo/transmog studio remain
@@ -315,7 +329,7 @@ separate specialist tasks; a displayed stat difference is not a DPS prediction.
 - [ ] Own dated character/location snapshots for offline searches and item counts.
 - [ ] Shared Warband counts recorded once, with explicit stale/unseen states.
 - [ ] Snapshot storage separate from profile exports, bounded retention and reviewed clearing.
-- [x] Single-owner checks, opt-in native routing and conditional restoration on disable/error.
+- [x] Single-owner checks, default native routing and conditional restoration on disable/error.
 - [ ] Complete live item/confirmation/input/taint acceptance on all three characters.
 
 Auction, guide, encounter-database, appearance-studio and route-planning systems
@@ -338,6 +352,7 @@ after its stated behavior is implemented and the relevant game checks have passe
 | 0.7: Announcements (archived) | Original cast-observation implementation and 141-check baseline retained in Git history. | No longer a release requirement; no further RSA parity work planned. |
 | 0.8: Character and stats | Separate player panel, guarded stats/gear, comparisons, manual sets and scoped settings implemented; 141 checks pass overall with mocked actions. | Values match native data on the three characters; unavailable data stays explicit and native controls remain usable. |
 | 0.9: Bags | Carried-bags window, scoped rules/indicators, guarded native actions/splits, reviewed sorting and reversible routing implemented; 163 checks pass overall with mocked operations. | No item loss or stale slot actions; native cursor, locks, confirmations, combat and disable behavior pass live checks. |
+| 0.9.1: Suite integration | Default bag/character controls and supported objective replacement, native fallback and one-time profile migration; 173 checks pass overall. | Native keys/buttons, fallback, ownership, combat and taint checks pass on all three characters. |
 | 0.10: Bank and alt inventory | Character/Warband views and bounded dated snapshots/search. | Access gates work; offline data is labeled, locations are not double-counted and snapshots stay outside profile exports. |
 | 0.11: Deferred gameplay tools | Resource bars, native cooldown layout, selected talent conveniences, Vault and tracker gaps. | Each capability has a scoped implementation and independent current-client/live acceptance. |
 | 0.12: Presentation | Notifications, optional tooltips/loot styling, polish, searchable settings and migration tooling. | A consistent visual system and repeatable imports work without overwriting original settings. |

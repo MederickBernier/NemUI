@@ -1,8 +1,9 @@
-# Phase 0.9 validation (including core/layout/quest/tool/messenger/character regressions)
+# Build 0.9.1 validation (including native suite integration and earlier regressions)
 
 ## Automated results
 
-163 Lua 5.1 checks pass for phase 0.9, including 20 character and 22 bag checks. All runtime
+173 Lua 5.1 checks pass: the phase 0.9 baseline of 163 plus ten suite-integration
+checks. The baseline includes 20 character and 22 bag checks. All runtime
 files were loaded from the manifest by the harness. Profile input fuzz checks use 200 deterministic
 malformed strings. Git whitespace checks passed.
 
@@ -26,7 +27,7 @@ categories, faction/elite/zone filters, grouping/collapsing, objective progress,
 map scopes, waypoint validation, bounded/no-map scans and reference-count cleanup.
 Views exercise shared row actions, 20-row pagination, narrow toolbar scaling,
 live filters without unrelated module restarts, Escape/layout resumption, combat
-visibility and read-only updates, scoped/exported settings, optional native
+visibility and read-only updates, scoped/exported settings, native
 suppression/restoration, competing tracker ownership, deferred error restoration,
 tooltip cleanup, mouseover cleanup and restricted/unavailable objective values.
 Completed scans report idle to views; stopping the last consumer during a batch
@@ -122,6 +123,38 @@ performed by the development harness.
   and any button-collector interaction. Do not disable other addons automatically.
 - [ ] Review BugGrabber/BugSack for errors after these actions.
 
+## Live suite-integration acceptance
+
+Run on Neiwa, Elunarÿa and Maranzya after restarting WoW. Automated checks use
+fixtures; actual rendering, taint/protected behavior and other-addon compatibility
+remain unverified until these checks pass.
+
+- [ ] Confirm version 0.9.1-dev. Existing module enable choices must remain intact.
+  On the first upgrade, Bags/Character routing and Tracker replacement should be
+  on across named, character and specialization layers. Other addons remain unchanged.
+- [ ] Turn a replacement preference off, reload and export/import into a new
+  profile. The new choice should persist. A legacy export should receive the new
+  defaults once; invalid/newer replacement metadata must not overwrite profiles.
+- [ ] With Bags enabled and competing ownership manually released, use normal bag
+  keys, backpack/all-bag buttons and automatic bag openings/closings. Confirm one
+  visible owner, native escape, standalone opt-out and whole-call native fallback.
+- [ ] With Character enabled, use the existing character key and micro-menu button.
+  NemUI Gear should open and toggle closed; onlyShow should leave it open. Check
+  pressed-button state, Escape and repeated native/NemUI transitions.
+- [ ] Open Reputation, Currencies and Native character from NemUI and invoke native
+  unsupported tabs. Check the original view opens without recursively routing back.
+  The native window should own equipment-set creation/editing/deletion.
+- [ ] Verify combat, hidden UI, permissions, late-loaded native controls, later
+  function writers and disable/error cleanup. Restore only owned writes; confirm
+  protected cleanup after combat and no duplicate visible windows.
+- [ ] With Tracker enabled, covered quests should use NemUI. Quest-item buttons,
+  achievements/recipes, scenario/Delve/Mythic+, unknown coverage, instances and
+  competing tracker ownership should keep native controls reachable and hide
+  NemUI's tracker. Check resumption as coverage changes and after combat.
+- [ ] Confirm the full quest journal still opens regular quests normally. The
+  world-quest browser remains an additional view. Check existing minimap/viewport
+  native-surface integration and review BugSack/taint/performance on all characters.
+
 ## Live layout acceptance
 
 - [ ] Start with new modules off. Confirm their pages show editable defaults but
@@ -202,7 +235,7 @@ performed by the development harness.
   specs/profiles and reload to confirm saved choices and inherited defaults.
 - [ ] Test Alt+Z, a cutscene and Blizzard Edit Mode with both windows enabled.
   They should resume in the correct positions, preserving an intentionally closed list.
-- [ ] Test optional native suppression only after reviewing its settings warning.
+- [ ] Test default native replacement and the standalone opt-out.
   Check normal outside-instance restoration on disable and instance entry. Verify
   achievements, scenario/Delve/Mythic+ and quest-item controls remain available
   through the native tracker when required; NemUI has no replacement for them yet.
@@ -367,9 +400,10 @@ Repeat on Neiwa, Elunarÿa and Maranzya. Equipment actions here must be delibera
 in-game checks by the user, with chosen sets whose intended contents are known.
 Automated development checks continue to use mocks only.
 
-- [ ] Restart WoW for the new files. Run `/nemui version` (0.9.0-dev). The Character
-  module starts off and the window stays closed on enable/login. No native key or
-  existing addon setting should change.
+- [ ] Restart WoW for the new files. Run `/nemui version` (0.9.1-dev). New Character
+  modules start off and the window stays closed on enable/login. Saved key bindings
+  and existing addon settings should remain unchanged; enabled Character routes
+  the normal character controls to NemUI Gear by default.
 - [ ] `/nemui character` opens settings while disabled; enable, then use it to
   toggle the panel. `/nemui stats` and `/nemui gear` open those views.
   `/nemui character settings` opens settings without toggling the panel.
@@ -423,7 +457,7 @@ Automated development checks continue to use mocks only.
 - [ ] Disable the module while a tooltip/data timer exists. Its panel, tooltip,
   events and timers must stop; the native character window/key and other addons
   must remain usable. Check repeated enable/disable and BugSack/taint reports.
-- [ ] Check the native character button manually. Creating/editing/deleting sets
+- [ ] Check the Native character escape button manually. Creating/editing/deleting sets
   remains native work; no new NemUI equipment action runs from opening settings.
 
 DR math, stat-weight/upgrade optimization, inspect databases and appearance-studio
@@ -437,14 +471,15 @@ moves. Keep the existing bag addon installed until acceptance passes, but only
 one bag UI should own the carried-bag workflow during a replacement test. Automated
 development uses fixtures/mocks; tools must not perform live item transactions.
 
-- [ ] Restart for the added runtime files. `/nemui version` should show 0.9.0-dev.
+- [ ] Restart for the added runtime files. `/nemui version` should show 0.9.1-dev.
   Bags starts disabled and closed. `/nemui bags` opens settings while disabled;
   `/nemui bags settings` always opens settings and `/nemui bags native` offers
   the original/current bag controls.
 - [ ] Verify the loaded-owner blocked reason without altering another addon's
   saved profiles. Manually release the selected competing bag UI and reload,
   then enable NemUI. It must not open/use/sell/equip/split/sort an item on enable.
-- [ ] Open/close via command/settings/Escape. With routing off, normal native keys
+- [ ] Open/close via command/settings/Escape. Turn routing off to check standalone
+  mode: normal native keys
   stay native, and opening native bags should close NemUI rather than leave two
   held-bag windows. Native frames/positions/filters must remain unchanged.
 - [ ] Check actual backpack, ordinary bags and reagent bag counts and identity.
@@ -487,7 +522,7 @@ development uses fixtures/mocks; tools must not perform live item transactions.
   reject stale contents/spec/profile/cursor/locks/vendor work and submit at most
   once. Verify the actual native sort obeys native bag rules; logical categories
   must not be represented as a physical sorting policy.
-- [ ] Opt into native routing only after standalone acceptance. Verify native
+- [ ] Restore the default native routing after standalone acceptance. Verify native
   backpack/all-bag/individual-held-bag open/toggle/close calls and existing keys,
   automatic frame-origin openings/closings and unrelated frame closes. No saved
   key binding should be rewritten.
