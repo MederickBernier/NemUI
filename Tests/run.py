@@ -1740,6 +1740,67 @@ class MessengerChecks(unittest.TestCase):
             assert(#NemUI.errors == 0)
         ''')
 
+    def test_settings_commands_launcher_and_profile_controls_do_not_send_messages(self):
+        self.login()
+        self.run_lua('''
+            SlashCmdList.NEMUI("messages")
+            local o=NemUI.Options
+            assert(o.currentPage == "messenger" and not NemUI.Modules.registry.messenger.enabled)
+            o.messengerEnabled:Click()
+            local f=NemUI.Modules.registry.messenger
+            assert(f.enabled and not f.window:IsShown())
+            SlashCmdList.NEMUI("messenger"); assert(f.window:IsShown())
+            Test.shift=true; NemUI.Modules.registry.launcher.button:Click(); Test.shift=false
+            assert(not f.window:IsShown())
+            o.layoutSteppers.messengerfontSize.plus:Click()
+            assert(NemUI.profile.modules.messenger.options.fontSize == 13)
+            Test.combat=true; Test:Fire("PLAYER_REGEN_DISABLED")
+            assert(not o.messengerEnabled:IsEnabled() and not o.messengerHistory:IsEnabled())
+            assert(#Test.whisperSends == 0 and #NemUI.errors == 0)
+        ''')
+
+    def test_disabling_saved_history_purges_this_character_even_with_module_off(self):
+        self.enable()
+        self.run_lua('''
+            local f=Test.messenger
+            assert(NemUI.Profiles:SetModuleOption("messenger","persistHistory",true))
+            Test:Whisper("CHAT_MSG_WHISPER","privacy fixture","Alice",70); Test:Advance(0.6)
+            assert(NemUIChatDB.characters[f.model.characterKey])
+            assert(NemUI.Profiles:SetModuleEnabled("messenger",false))
+            assert(NemUI.Profiles:SetModuleOption("messenger","persistHistory",false))
+            assert(not NemUIChatDB.characters[f.model.characterKey])
+            assert(f.model:Unread() == 1 and #NemUI.errors == 0)
+        ''')
+
+    def test_settings_clear_reviews_new_arrivals_and_preserves_other_characters(self):
+        self.enable()
+        self.run_lua('''
+            local f=Test.messenger
+            assert(NemUI.Profiles:SetModuleOption("messenger","persistHistory",true))
+            Test:Whisper("CHAT_MSG_WHISPER","warrior fixture","Alice",71); Test:Advance(0.6)
+            local other=assert(NemUI.Messages:Open("Maranzya-Zul'jin",NemUI.profile.modules.messenger.options))
+            other:Append(assert(NemUI.Messages:Player("Bob")),"priest fixture","in"); other:Save()
+            local o=NemUI.Options; o:OpenMessenger(); o:ShowChatClear()
+            Test:Whisper("CHAT_MSG_WHISPER","new arrival","Alice",72)
+            o.chatClearConfirm:Click(); assert(not o.chatClear:IsShown() and f.model:Unread() == 2)
+            o:ShowChatClear(); o.chatClearConfirm:Click()
+            assert(not next(f.model.conversations) and not NemUIChatDB.characters[f.model.characterKey])
+            assert(NemUIChatDB.characters["Maranzya-Zul'jin"] and #NemUI.errors == 0)
+        ''')
+
+    def test_missing_player_send_api_does_not_use_battlenet_and_conflict_is_blocked(self):
+        self.enable()
+        self.run_lua('''
+            local f=Test.messenger
+            local row=f.model:Ensure(assert(NemUI.Messages:Player("Alice")))
+            C_ChatInfo.SendChatMessage=nil
+            assert(not f.transport:Send(row.key,"fixture") and #Test.whisperSends == 0)
+            Test.loadedAddons.WIM=true; NemUI:ApplyProfile("fixture")
+            assert(f.status == "blocked" and not f.enabled)
+            Test:Whisper("CHAT_MSG_WHISPER","native only fixture","Bob",73)
+            assert(not f.model.conversations[NemUI.Messages:Player("Bob").key] and #NemUI.errors == 0)
+        ''')
+
 
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0], *remaining], verbosity=2)

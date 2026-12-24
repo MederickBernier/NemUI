@@ -194,3 +194,17 @@ function Messages:ClearCharacter(key)
     if NemUIChatDB then NemUIChatDB.characters[key]=nil end
     return true
 end
+
+function Messages:ApplyPrivacy(key,options)
+    if not NemUIChatDB or not options then return true end
+    local valid,err=self:ValidateDB(NemUIChatDB)
+    if not valid then return false,err end -- Unknown/corrupt history never blocks the core or gets overwritten.
+    local model=self.instances[key]
+    if model then model.options=NemUI:Copy(options); model:Save()
+    elseif not options.persistHistory then NemUIChatDB.characters[key]=nil
+    elseif not options.saveDrafts then
+        local saved=NemUIChatDB.characters[key]
+        for _,record in pairs(saved and saved.conversations or {}) do record.draft=nil end
+    end
+    return true
+end

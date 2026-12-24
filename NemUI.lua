@@ -43,6 +43,7 @@ function NemUI:ApplyProfile(reason)
         local contextOK, contextError = self.Profiles:RefreshContext()
         if not contextOK then error(contextError) end
         self.profile = self.Profiles:Resolve()
+        if self.Messages then self.Messages:ApplyPrivacy(self.Profiles.context.characterKey,self.profile.modules.messenger and self.profile.modules.messenger.options) end
         self.Modules:StartAll()
     end)
     self.applying = false
@@ -122,6 +123,12 @@ SlashCmdList["NEMUI"] = function(message)
         else
             NemUI:Print("Not ready yet. Check Lua errors and /nemui status.")
         end
+    elseif command == "messages" or command == "messenger" then
+        if not NemUI.ready then NemUI:Print("NemUI is not ready yet."); return end
+        local module=NemUI.Modules.registry.messenger
+        if module.enabled then
+            local ok,err=module:Guard(module.Toggle,module); if ok == false then NemUI:Print(err) end
+        else NemUI.Options:OpenMessenger(); NemUI:Print("Enable Whisper messenger here to open conversations.") end
     elseif command == "tools" then
         if NemUI.ready then NemUI.Options:OpenTools() else NemUI:Print("NemUI is not ready yet.") end
     elseif command == "fish" then
@@ -152,7 +159,7 @@ SlashCmdList["NEMUI"] = function(message)
     elseif command == "version" then
         NemUI:Print("v" .. NemUI.version)
     elseif command == "help" then
-        NemUI:Print("/nemui opens settings. Also: fish, tools, quests, tracker, status, version, help.")
+        NemUI:Print("/nemui opens settings. Also: messages, messenger, fish, tools, quests, tracker, status, version, help.")
     else
         NemUI:Print("Unknown command. Type /nemui help for available commands.")
     end
