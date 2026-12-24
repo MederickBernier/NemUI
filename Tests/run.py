@@ -1054,6 +1054,28 @@ class QuestChecks(unittest.TestCase):
             assert(#NemUI.errors == 0)
         ''')
 
+    def test_finished_scan_notifies_idle_and_mid_scan_release_does_not_reschedule(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleEnabled("worldQuests",true)); Test:Advance(0.3)
+            local browser=NemUI.Modules.registry.worldQuests
+            assert(browser.scanLabel:GetText() == "Available client data")
+            assert(NemUI.Profiles:SetModuleEnabled("worldQuests",false))
+            Test.noMap=true; Test.questLog={}; Test.questWatches={}; Test.worldWatches={}
+            assert(NemUI.Profiles:SetModuleEnabled("tracker",true)); Test:Advance(0.3)
+            assert(NemUI.Modules.registry.tracker.empty:GetText() == "No quests match the tracker settings.")
+            assert(NemUI.Profiles:SetModuleEnabled("tracker",false))
+            Test.noMap=false
+            for id=110,120 do Test.mapInfos[id]={mapID=id,mapType=3,parentMapID=10,name="Zone " .. id} end
+            local owner={id="release-during-batch",enabled=true}
+            NemUI.Quests:Acquire(owner,function(module)
+                if NemUI.Quests.scanDone == 4 then NemUI.Quests:Release(module) end
+            end,function() return NemUI.Quests:MapsFor("continent") end)
+            Test:Advance(0.2)
+            assert(not next(NemUI.Quests.owners) and not next(NemUI.Quests.timers))
+            Test:Advance(60); assert(not next(NemUI.Quests.records) and #NemUI.errors == 0)
+        ''')
+
 
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0], *remaining], verbosity=2)

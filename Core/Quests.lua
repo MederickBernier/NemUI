@@ -302,8 +302,8 @@ function Quests:Refresh()
         for _, id in ipairs(entry.maps and entry.maps() or {}) do add(id) end
     end
     self.scanTotal,self.scanDone,self.truncated = math.min(#maps,self.mapLimit),0,#maps > self.mapLimit
-    self:Notify()
     local generation=self.generation
+    self:Notify()
     local function batch()
         for _ = 1,4 do
             if generation ~= self.generation or not next(self.owners) then return end
@@ -319,10 +319,12 @@ function Quests:Refresh()
             end
         end
         if generation ~= self.generation or not next(self.owners) then return end
-        self:Notify()
-        if self.scanDone < self.scanTotal then self:Schedule(0.05,batch)
+        if self.scanDone < self.scanTotal then
+            self:Notify()
+            if generation == self.generation and next(self.owners) then self:Schedule(0.05,batch) end
         else
             self.scanning=false
+            self:Notify()
             if self.dirty then self:RequestRefresh() end
         end
     end
