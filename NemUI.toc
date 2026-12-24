@@ -22,6 +22,7 @@ Modules/Launcher.lua
 Modules/Tracker.lua
 Modules/WorldQuests.lua
 Modules/Vendor.lua
+Modules/Fishing.lua
 Modules/QuestTools.lua
 Modules/Loot.lua
 Modules/Acceptance.lua

@@ -1230,6 +1230,83 @@ class ToolsChecks(unittest.TestCase):
             TalkingHeadFrame:Show(); assert(TalkingHeadFrame:IsShown() and #NemUI.errors == 0)
         ''')
 
+    def test_fishing_requires_session_and_manual_input_switches_cast_and_interact(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleOption("fishing","key","F8"))
+            assert(NemUI.Profiles:SetModuleEnabled("fishing",true))
+            local f=NemUI.Modules.registry.fishing
+            assert(not f.active and not f.button:IsShown() and not next(f.bindingOwner.bindings))
+            assert(f:Toggle()); assert(f.bindingOwner.bindings.F8 == "SPELL Fishing")
+            f.button:Click(); assert(Test.casts == 1)
+            Test.channel=true; Test:Fire("UNIT_SPELLCAST_CHANNEL_START","player")
+            assert(f.bindingOwner.bindings.F8 == "INTERACTTARGET" and Test.cvars.SoftTargetInteract == "3")
+            f.button:Click(); assert(Test.casts == 1)
+            Test.channel=false; Test:Fire("UNIT_SPELLCAST_CHANNEL_STOP","player")
+            assert(f.bindingOwner.bindings.F8 == "SPELL Fishing" and Test.cvars.SoftTargetInteract == "1")
+            assert(f:Toggle()); assert(not next(f.bindingOwner.bindings) and not f.button:IsShown())
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_fishing_double_click_debounces_and_does_not_cast_from_timers(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleOptions("fishing",{doubleClick=true}))
+            assert(NemUI.Profiles:SetModuleEnabled("fishing",true))
+            local f=NemUI.Modules.registry.fishing; assert(f:Toggle())
+            f.button:Click(); assert(not Test.casts)
+            Test:Advance(0.2); f.button:Click(); assert(Test.casts == 1)
+            f.button:Click(); assert(Test.casts == 1)
+            Test:Advance(0.9); f.button:Click(); assert(Test.casts == 1)
+            Test:Advance(30); assert(Test.casts == 1)
+            f.button:Click("RightButton"); assert(not f.active and #NemUI.errors == 0)
+        ''')
+
+    def test_fishing_sound_is_temporary_and_external_changes_survive_channel_updates(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleOptions("fishing",{enhancedSound=true,quietMusic=true}))
+            assert(NemUI.Profiles:SetModuleEnabled("fishing",true))
+            local f=NemUI.Modules.registry.fishing; assert(f:Toggle())
+            assert(Test.cvars.Sound_SFXVolume == "0.3")
+            Test.channel=true; Test:Fire("UNIT_SPELLCAST_CHANNEL_START","player")
+            assert(Test.cvars.Sound_SFXVolume == "1" and Test.cvars.Sound_MusicVolume == "0")
+            Test.cvars.Sound_SFXVolume="0.65"; Test:Fire("UNIT_SPELLCAST_CHANNEL_UPDATE","player")
+            assert(Test.cvars.Sound_SFXVolume == "0.65")
+            Test.channel=false; Test:Fire("UNIT_SPELLCAST_CHANNEL_STOP","player")
+            assert(Test.cvars.Sound_SFXVolume == "0.65" and Test.cvars.Sound_MusicVolume == "0.5" and Test.cvars.Sound_AmbienceVolume == "0.7")
+            assert(not next(NemUI.Tools.leases) and #NemUI.errors == 0)
+        ''')
+
+    def test_fishing_combat_state_clears_bindings_and_deferred_error_cleanup_is_safe(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleOption("fishing","key","ALT-F"))
+            assert(NemUI.Profiles:SetModuleEnabled("fishing",true))
+            local f=NemUI.Modules.registry.fishing; assert(f:Toggle())
+            Test.channel=true; Test:Fire("UNIT_SPELLCAST_CHANNEL_START","player")
+            Test.combat=true; Test:Fire("PLAYER_REGEN_DISABLED")
+            assert(not next(f.bindingOwner.bindings) and not f.active and not f.button:IsShown())
+            NemUI.Modules:Fail(f,"fixture")
+            assert(NemUI.Layout.restores["fishing-controls"])
+            Test.combat=false; Test:Fire("PLAYER_REGEN_ENABLED")
+            assert(not next(f.bindingOwner.drivers) and not next(NemUI.Tools.leases))
+            assert(Test.cvars.SoftTargetInteract == "1" and not f.button:GetAttribute("type1"))
+        ''')
+
+    def test_fishing_rejects_missing_profession_invalid_keys_and_competing_owner(self):
+        self.login()
+        self.run_lua('''
+            assert(not NemUI.Profiles:SetModuleOption("fishing","key","BUTTON1"))
+            assert(not NemUI.Profiles:SetModuleOption("fishing","key","ALT-"))
+            assert(not NemUI.Profiles:SetModuleOption("fishing","key","CTRL-CTRL-F"))
+            assert(NemUI.Profiles:SetModuleEnabled("fishing",true))
+            Test.noFishing=true; assert(not NemUI.Modules.registry.fishing:Toggle())
+            Test.noFishing=false; Test.loadedAddons.BetterFishing=true
+            NemUI:ApplyProfile("fixture")
+            assert(NemUI.Modules.registry.fishing.status == "blocked" and #NemUI.errors == 0)
+        ''')
+
 
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0], *remaining], verbosity=2)

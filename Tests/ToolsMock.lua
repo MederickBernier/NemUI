@@ -93,3 +93,48 @@ C_SummonInfo={
     ConfirmSummon=function() Test.summons=(Test.summons or 0)+1; Test.summonTime=0 end,
 }
 TalkingHeadFrame=CreateFrame("Frame",nil,UIParent); TalkingHeadFrame:Hide()
+
+local Frame=getmetatable(UIParent).__index
+function Frame:SetAttribute(name,value)
+    assert(not Test.combat or Test.secure,"Protected attribute changed during combat")
+    self.attributes=self.attributes or {}; self.attributes[name]=value
+end
+function Frame:GetAttribute(name) return self.attributes and self.attributes[name] end
+function Frame:SetFrameRef(name,value) self.refs=self.refs or {}; self.refs[name]=value end
+function Frame:GetFrameRef(name) return self.refs[name] end
+function Frame:ClearBindings() assert(Test.secure or not Test.combat); self.bindings={} end
+function ClearOverrideBindings(owner) assert(not Test.combat); owner:ClearBindings() end
+function SetOverrideBinding(owner,priority,key,command)
+    assert(not Test.combat); owner.bindings=owner.bindings or {}; owner.bindings[key]=command
+end
+function SetOverrideBindingSpell(owner,priority,key,spell) SetOverrideBinding(owner,priority,key,"SPELL " .. spell) end
+function RegisterStateDriver(owner,state,conditional)
+    assert(not Test.combat); owner.drivers=owner.drivers or {}; owner.drivers[state]=conditional
+end
+function UnregisterStateDriver(owner,state) assert(not Test.combat); if owner.drivers then owner.drivers[state]=nil end end
+local oldClick=Frame.Click
+function Frame:Click(button)
+    if not (self.template and self.template:find("SecureActionButtonTemplate",1,true)) then return oldClick(self,button) end
+    if not self:IsShown() then return end
+    button=button or "LeftButton"
+    if self.scripts.PreClick then self.scripts.PreClick(self,button) end
+    if button == "LeftButton" and self:GetAttribute("type1") == "spell" then Test.casts=(Test.casts or 0)+1 end
+    if self.scripts.PostClick then self.scripts.PostClick(self,button) end
+end
+local fire=Test.Fire
+function Test:Fire(event,...)
+    if event == "PLAYER_REGEN_DISABLED" then
+        for _,frame in ipairs(self.frames) do
+            if frame.drivers and frame.drivers.fishingcombat then
+                self.secure=true
+                local snippet=assert(loadstring("return function(self,newstate) " .. frame:GetAttribute("_onstate-fishingcombat") .. " end"))()
+                snippet(frame,"combat")
+                self.secure=false
+            end
+        end
+    end
+    return fire(self,event,...)
+end
+C_Spell=C_Spell or {}; C_Spell.GetSpellName=function(id) return (id == 131474 or id == 7620) and "Fishing" or "Other spell" end
+function IsPlayerSpell(id) return not Test.noFishing and (id == 131474 or id == 7620) end
+function UnitChannelInfo() if Test.channel then return "Fishing",nil,nil,0,20000,false,false,131474 end end

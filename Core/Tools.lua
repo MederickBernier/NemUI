@@ -45,10 +45,14 @@ function Tools:AcquireCVars(owner,values)
     for name,value in pairs(values) do
         local lease=self.leases[name]
         local before=C_CVar.GetCVar(name)
-        if before == nil or (lease and lease.owner ~= owner) then skipped[#skipped+1]=name
+        if before == nil or (lease and lease.owner ~= owner) or (owner.yieldedCVars and owner.yieldedCVars[name]) then skipped[#skipped+1]=name
+        elseif lease and not self:SameCVar(before,lease.applied) then
+            self.leases[name]=nil
+            owner.yieldedCVars=owner.yieldedCVars or {}; owner.yieldedCVars[name]=true
+            skipped[#skipped+1]=name
         else
-            if lease and not self:SameCVar(before,lease.applied) then lease=nil end
-            local ok=pcall(C_CVar.SetCVar,name,tostring(value))
+            local ok=true
+            if not self:SameCVar(before,value) then ok=pcall(C_CVar.SetCVar,name,tostring(value)) end
             local after=C_CVar.GetCVar(name)
             if ok and self:SameCVar(after,value) then
                 self.leases[name]={owner=owner,before=lease and lease.before or before,applied=after}
@@ -59,6 +63,7 @@ function Tools:AcquireCVars(owner,values)
 end
 
 function Tools:ReleaseCVars(owner)
+    owner.yieldedCVars=nil
     local pending={}
     for name,lease in pairs(self.leases) do
         if lease.owner == owner then pending[name]=lease; self.leases[name]=nil end
