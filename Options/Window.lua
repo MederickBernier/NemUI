@@ -119,7 +119,7 @@ function Options:BuildOverview(page)
         return NemUI.Profiles:SetGeneral("windowScale", math.min(1.25, math.floor((NemUI.profile.general.windowScale + 0.05) * 100 + 0.5) / 100))
     end, true)
     text(page, "Appearance changes use the editing scope shown above. Window scale fits your screen automatically.", 0, -364, 680)
-    text(page, "Viewport, Minimap and Quests have dedicated pages. New modules start off; enable them when ready. Fishing, messenger and announcements follow later.", 0, -424, 680)
+    text(page, "Layout, Quests and Tools have dedicated pages. New modules start off; enable them when ready. Messenger and announcements follow later.", 0, -424, 680)
 end
 
 function Options:BuildModules(page)
@@ -304,7 +304,7 @@ function Options:BuildWindow()
     self.contextLabel = text(window, "", 220, -78, 720, "GameFontHighlightSmall")
     self.scopeHeader = text(window, "", 220, -100, 720, "GameFontNormal")
     local sidebar = surface(window, 176, 474, 20, -78)
-    local tabs = {{"overview", "Overview"}, {"modules", "Modules"}, {"profiles", "Profiles"}, {"viewport", "Viewport"}, {"minimap", "Minimap"}, {"quests", "Quests"}}
+    local tabs = {{"overview", "Overview"}, {"modules", "Modules"}, {"profiles", "Profiles"}, {"viewport", "Viewport"}, {"minimap", "Minimap"}, {"quests", "Quests"}, {"tools", "Tools"}}
     for i, tab in ipairs(tabs) do
         local key = tab[1]
         self.navigation[key] = self:Button(sidebar, tab[2], 10, -12 - (i - 1) * 44, 156, function() self:ShowPage(key) end)
@@ -313,7 +313,7 @@ function Options:BuildWindow()
         page:SetSize(710, 475)
         self.pages[key] = page
     end
-    text(sidebar, "DEVELOPMENT BUILD\n\nv" .. NemUI.version .. "\n\nLayout, objectives\nand world quests.\n\nLive validation\nis still pending.", 14, -288, 146, "GameFontHighlightSmall")
+    text(sidebar, "DEV v" .. NemUI.version .. "\n\nFishing and tools.\n\nLive checks pending.", 14, -334, 146, "GameFontHighlightSmall")
     self.feedback = text(window, "", 220, -620, 710, "GameFontHighlightSmall")
     self:BuildOverview(self.pages.overview)
     self:BuildModules(self.pages.modules)
@@ -321,6 +321,7 @@ function Options:BuildWindow()
     self:BuildViewport(self.pages.viewport)
     self:BuildMinimap(self.pages.minimap)
     self:BuildQuests(self.pages.quests)
+    self:BuildTools(self.pages.tools)
     self:ShowPage("overview")
 end
 
@@ -384,6 +385,7 @@ function Options:Refresh()
     end
     self:RefreshLayoutOptions()
     self:RefreshQuestOptions()
+    self:RefreshToolsOptions()
     if self.confirm then self.confirm:Hide() end
 end
 

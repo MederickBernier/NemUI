@@ -27,6 +27,8 @@ Modules/QuestTools.lua
 Modules/Loot.lua
 Modules/Acceptance.lua
 Modules/InterfaceTools.lua
+Modules/CraftingOrders.lua
 Options/Window.lua
 Options/Layout.lua
 Options/Quests.lua
+Options/Tools.lua

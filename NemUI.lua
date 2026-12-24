@@ -122,6 +122,13 @@ SlashCmdList["NEMUI"] = function(message)
         else
             NemUI:Print("Not ready yet. Check Lua errors and /nemui status.")
         end
+    elseif command == "tools" then
+        if NemUI.ready then NemUI.Options:OpenTools() else NemUI:Print("NemUI is not ready yet.") end
+    elseif command == "fish" then
+        if not NemUI.ready then NemUI:Print("NemUI is not ready yet."); return end
+        local module=NemUI.Modules.registry.fishing
+        if not module.enabled then NemUI.Options:OpenTools("fishing"); NemUI:Print("Enable Fishing here before starting a session.")
+        else local ok,err=module:Toggle(); if not ok then NemUI:Print(err) end end
     elseif command == "quests" then
         if not NemUI.ready then NemUI:Print("NemUI is not ready yet."); return end
         local module=NemUI.Modules.registry.worldQuests
@@ -145,7 +152,7 @@ SlashCmdList["NEMUI"] = function(message)
     elseif command == "version" then
         NemUI:Print("v" .. NemUI.version)
     elseif command == "help" then
-        NemUI:Print("/nemui opens settings. Also: quests, tracker, status, version, help.")
+        NemUI:Print("/nemui opens settings. Also: fish, tools, quests, tracker, status, version, help.")
     else
         NemUI:Print("Unknown command. Type /nemui help for available commands.")
     end

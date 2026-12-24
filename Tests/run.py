@@ -1307,6 +1307,78 @@ class ToolsChecks(unittest.TestCase):
             assert(NemUI.Modules.registry.fishing.status == "blocked" and #NemUI.errors == 0)
         ''')
 
+    def test_crafting_reagent_cells_handle_late_loading_pool_reuse_and_restore(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleEnabled("craftingOrders",true))
+            ProfessionsFrame=CreateFrame("Frame",nil,UIParent)
+            local cell=CreateFrame("Frame",nil,ProfessionsFrame)
+            cell.ReagentsContainer=CreateFrame("Frame",nil,cell)
+            cell.Text=cell:CreateFontString(); cell.Text:SetText("Native Some")
+            cell.rowData={option={reagentState=1,reagents={{source=1,reagentInfo={quantity=3,reagent={itemID=123}}}}}}
+            cell.Populate=function(frame,data) frame.rowData=data; frame.Text:SetText("Native updated") end
+            Test:Fire("ADDON_LOADED","Blizzard_Professions")
+            assert(cell.Text:GetText() == "|cffffcc66Some|r")
+            cell:Populate({option={reagentState=0,reagents={}}})
+            assert(cell.Text:GetText() == "|cff66dd99All|r")
+            cell:GetScript("OnEnter")(cell); assert(GameTooltip:IsOwned(cell))
+            assert(NemUI.Profiles:SetModuleEnabled("craftingOrders",false))
+            assert(cell.Text:GetText() == "Native updated" and not GameTooltip.shown)
+            cell:Populate({option={reagentState=2,reagents={}}})
+            assert(cell.Text:GetText() == "Native updated" and #NemUI.errors == 0)
+        ''')
+
+    def test_crafting_reagent_cleanup_preserves_later_external_label_changes(self):
+        self.login()
+        self.run_lua('''
+            ProfessionsFrame=CreateFrame("Frame",nil,UIParent)
+            local cell=CreateFrame("Frame",nil,ProfessionsFrame)
+            cell.ReagentsContainer=CreateFrame("Frame",nil,cell); cell.Text=cell:CreateFontString()
+            cell.Populate=function() end; cell.rowData={option={reagentState=2}}; cell.Text:SetText("None")
+            assert(NemUI.Profiles:SetModuleEnabled("craftingOrders",true))
+            cell.Text:SetText("Another addon label")
+            assert(NemUI.Profiles:SetModuleEnabled("craftingOrders",false))
+            assert(cell.Text:GetText() == "Another addon label" and #NemUI.errors == 0)
+        ''')
+
+    def test_tools_settings_save_keys_exclusions_and_individual_switches(self):
+        self.login()
+        self.run_lua('''
+            SlashCmdList.NEMUI("fish")
+            local o=NemUI.Options
+            assert(o.currentPage == "tools" and o.toolsPage == "fishing")
+            o.fishingEnabled:Click(); o.fishingKey:SetText("alt-f")
+            local apply
+            for _,frame in ipairs(Test.frames) do if frame.label and frame.label:GetText() == "Apply key" then apply=frame end end
+            apply:Click(); assert(NemUI.profile.modules.fishing.options.key == "ALT-F")
+            SlashCmdList.NEMUI("fish"); assert(NemUI.Modules.registry.fishing.active)
+            SlashCmdList.NEMUI("fish"); assert(not NemUI.Modules.registry.fishing.active)
+            o.vendorIDs:SetText("00123, 456"); assert(o:SaveIDs("vendor","excludedItems",o.vendorIDs))
+            assert(NemUI.profile.modules.vendor.options.excludedItems["123"])
+            o.vendorIDs:SetText("456"); assert(o:SaveIDs("vendor","excludedItems",o.vendorIDs))
+            assert(not NemUI.profile.modules.vendor.options.excludedItems["123"])
+            o.vendorIDs:SetText("456; bad"); assert(not o:SaveIDs("vendor","excludedItems",o.vendorIDs))
+            o.questToolsEnabled:Click(); o.lootEnabled:Click()
+            assert(NemUI.Modules.registry.questTools.enabled and NemUI.Modules.registry.loot.enabled)
+            Test.combat=true; Test:Fire("PLAYER_REGEN_DISABLED")
+            assert(not o.vendorEnabled:IsEnabled() and not o.fishingToggle:IsEnabled())
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_tool_modifier_overrides_and_disable_cancel_pending_acceptance(self):
+        self.login()
+        self.run_lua('''
+            Test:Junk(1,1); assert(NemUI.Profiles:SetModuleOptions("vendor",{sellJunk=true,override="CTRL"}))
+            assert(NemUI.Profiles:SetModuleEnabled("vendor",true))
+            Test.ctrl=true; Test:OpenMerchant(); Test:Advance(1); assert(#Test.sales == 0)
+            Test.ctrl=false; Test:CloseMerchant(); Test:OpenMerchant(); Test:Advance(1); assert(#Test.sales == 1)
+            assert(NemUI.Profiles:SetModuleOptions("acceptance",{summon=true}))
+            assert(NemUI.Profiles:SetModuleEnabled("acceptance",true))
+            Test.summoner="Friend-Realm"; Test.summonTime=30; Test:Fire("CONFIRM_SUMMON")
+            assert(NemUI.Profiles:SetModuleEnabled("acceptance",false)); Test:Advance(1)
+            assert(not Test.summons and #NemUI.errors == 0)
+        ''')
+
 
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0], *remaining], verbosity=2)
