@@ -31,6 +31,7 @@ Modules/Acceptance.lua
 Modules/InterfaceTools.lua
 Modules/CraftingOrders.lua
 Modules/Messenger.lua
+Modules/MessengerUI.lua
 Options/Window.lua
 Options/Layout.lua
 Options/Quests.lua

@@ -1652,6 +1652,94 @@ class MessengerChecks(unittest.TestCase):
             for _,message in ipairs(Test.errors) do assert(not message:find("PRIVATE_EVENT_SENTINEL",1,true)) end
         ''')
 
+    def test_window_keeps_separate_drafts_searches_history_and_sends_only_on_enter(self):
+        self.enable()
+        self.run_lua('''
+            local f=Test.messenger
+            assert(not f.window:IsShown()); assert(f:Toggle())
+            assert(f:NewConversation("Alice"))
+            f.compose:SetText("draft for Alice")
+            assert(f:NewConversation("Bob")); f.compose:SetText("draft for Bob")
+            assert(f:Select(assert(NemUI.Messages:Player("Alice"))))
+            assert(f.compose:GetText() == "draft for Alice" and #Test.whisperSends == 0)
+            f.compose:GetScript("OnEnterPressed")(); assert(#Test.whisperSends == 1)
+            Test:Whisper("CHAT_MSG_WHISPER_INFORM","draft for Alice","Alice",60); Test:Advance(0.1)
+            assert(f.compose:GetText() == "" and f.log.lines[#f.log.lines]:find("draft for Alice",1,true))
+            f.search:SetText("draft for Alice"); Test:Advance(0.1)
+            assert(#f.visibleContacts == 1 and f.visibleContacts[1].target == "Alice-Zul'jin")
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_unread_notice_badge_auto_open_and_sound_preserve_compose_focus(self):
+        self.enable()
+        self.run_lua('''
+            local f=Test.messenger
+            Test:Whisper("CHAT_MSG_WHISPER","first fixture","Alice",61); Test:Advance(0.1)
+            assert(f.notice:IsShown() and NemUI.Modules.registry.launcher.messageBadge:GetText() == "1")
+            assert(not Test.playedSounds and not f.compose:HasFocus())
+            f.notice:Click(); assert(f.window:IsShown() and f.model:Unread() == 0)
+            f.compose:SetText("unfinished draft"); f.compose:SetFocus()
+            assert(NemUI.Profiles:SetModuleOptions("messenger",{autoOpen=true,sound="whisper"}))
+            Test:Whisper("CHAT_MSG_WHISPER","other fixture","Bob",62); Test:Advance(0.1)
+            assert(f.selected == NemUI.Messages:Player("Alice").key and f.compose:GetText() == "unfinished draft")
+            assert(f.compose:HasFocus() and Test.playedSounds == 1)
+            f.window:Hide(); Test:Whisper("CHAT_MSG_WHISPER","new fixture","Carl",63); Test:Advance(0.1)
+            assert(f.window:IsShown() and f.selected == NemUI.Messages:Player("Carl").key)
+            assert(not f.compose:HasFocus() and #NemUI.errors == 0)
+        ''')
+
+    def test_scrolled_history_preserves_position_and_unread_until_marked_read(self):
+        self.enable()
+        self.run_lua('''
+            local f=Test.messenger
+            f:Toggle(); f:NewConversation("Alice")
+            Test:Whisper("CHAT_MSG_WHISPER","first","Alice",64); Test:Advance(0.1)
+            f.log:SetScrollOffset(3)
+            Test:Whisper("CHAT_MSG_WHISPER","second","Alice",65); Test:Advance(0.1)
+            assert(f.log:GetScrollOffset() == 4 and f.model:Unread() == 1)
+            f.markRead:Click(); assert(f.model:Unread() == 0 and f.log:AtBottom())
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_window_combat_and_layout_suspension_preserve_an_intentionally_closed_window(self):
+        self.enable()
+        self.run_lua('''
+            local f=Test.messenger; f:Toggle(); assert(f.window:IsShown())
+            Test.combat=true; Test:Fire("PLAYER_REGEN_DISABLED"); assert(not f.window:IsShown())
+            Test.combat=false; Test:Fire("PLAYER_REGEN_ENABLED"); assert(f.window:IsShown())
+            UIParent:Hide(); assert(not f.window:IsShown()); UIParent:Show(); assert(f.window:IsShown())
+            f.window:Hide(); NemUI.Layout:Refresh(); assert(not f.window:IsShown())
+            assert(NemUI.Profiles:SetModuleEnabled("messenger",false))
+            Test:Whisper("CHAT_MSG_WHISPER","after disable","Alice",66); Test:Advance(1)
+            assert(not f.notice:IsShown() and NemUI.Modules.registry.launcher.messageBadge:GetText() == "")
+            assert(#Test.whisperSends == 0 and #NemUI.errors == 0)
+        ''')
+
+    def test_clear_confirmation_rechecks_new_messages_and_removes_saved_copy(self):
+        self.enable()
+        self.run_lua('''
+            local f=Test.messenger
+            assert(NemUI.Profiles:SetModuleOption("messenger","persistHistory",true))
+            Test:Whisper("CHAT_MSG_WHISPER","fixture one","Alice",67); Test:Advance(0.6)
+            f:Toggle(); local key=f.selected
+            assert(f:RequestClear(key)); Test:Whisper("CHAT_MSG_WHISPER","fixture two","Alice",68); Test:Advance(0.1)
+            assert(not f.confirm:IsShown() and not f:ClearConfirmed())
+            assert(f:RequestClear(key)); assert(f:ClearConfirmed())
+            assert(not f.model.conversations[key] and not NemUIChatDB.characters[f.model.characterKey].conversations[key])
+            assert(f.compose:GetText() == "" and #NemUI.errors == 0)
+        ''')
+
+    def test_links_use_native_allowlist_and_display_drops_inline_textures(self):
+        self.enable()
+        self.run_lua('''
+            local f=Test.messenger
+            assert(f:Link("item:123","fixture link","LeftButton")); assert(Test.openedLink == "item:123")
+            assert(not f:Link("addon:untrusted","fixture link","LeftButton"))
+            assert(Test.openedLink == "item:123")
+            assert(f:DisplayText("a|Ttexture:9000:9000|tb|Aatlas:9000:9000|ac") == "abc")
+            assert(#NemUI.errors == 0)
+        ''')
+
 
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0], *remaining], verbosity=2)

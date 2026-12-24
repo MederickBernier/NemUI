@@ -29,3 +29,20 @@ ChatFrameUtil={SendTell=function(target) Test.nativeReplies[#Test.nativeReplies+
 function Test:Whisper(event,text,sender,lineID,accountID)
     self:Fire(event,text,sender,"","","","",0,0,"",0,lineID or 0,"",accountID or 0)
 end
+date=os.date
+local Frame=getmetatable(UIParent).__index
+function Frame:SetFading(value) self.fading=value end
+function Frame:SetMaxLines(value) self.maxLines=value end
+function Frame:SetIndentedWordWrap(value) self.indented=value end
+function Frame:SetHyperlinksEnabled(value) self.hyperlinks=value end
+function Frame:Clear() self.lines={} end
+function Frame:AddMessage(value,...) self.lines=self.lines or {}; self.lines[#self.lines+1]=value end
+function Frame:AtBottom() return (self.scrollOffset or 0) == 0 end
+function Frame:GetScrollOffset() return self.scrollOffset or 0 end
+function Frame:SetScrollOffset(value) self.scrollOffset=math.max(0,value) end
+function Frame:ScrollToBottom() self.scrollOffset=0 end
+function Frame:ScrollUp() self.scrollOffset=(self.scrollOffset or 0)+1 end
+function Frame:ScrollDown() self.scrollOffset=math.max(0,(self.scrollOffset or 0)-1) end
+SOUNDKIT={TELL_MESSAGE=3081}
+function PlaySound(id,channel) Test.playedSounds=(Test.playedSounds or 0)+1 end
+function SetItemRef(link) Test.openedLink=link end

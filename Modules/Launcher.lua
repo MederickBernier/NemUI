@@ -46,13 +46,15 @@ NemUI.Modules:Register("launcher", {
         button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         button:RegisterForDrag("LeftButton")
         button:SetScript("OnClick", function(_, mouseButton)
-            if mouseButton == "RightButton" then SlashCmdList.NEMUI("status") else NemUI.Options:Toggle() end
+            if mouseButton == "RightButton" then SlashCmdList.NEMUI("status")
+            elseif IsShiftKeyDown and IsShiftKeyDown() then SlashCmdList.NEMUI("messages") else NemUI.Options:Toggle() end
         end)
         button:SetScript("OnEnter", function(frame)
             GameTooltip:SetOwner(frame, "ANCHOR_LEFT")
             GameTooltip:AddLine("NemUI")
             GameTooltip:AddLine("Left-click: settings", 1, 1, 1)
             GameTooltip:AddLine("Right-click: status", 1, 1, 1)
+            GameTooltip:AddLine("Shift-left: whisper messenger", 1, 1, 1)
             GameTooltip:AddLine("Drag: move around the minimap", 0.7, 0.7, 0.7)
             GameTooltip:Show()
         end)

@@ -107,7 +107,7 @@ function Layout:Refresh()
     self:FlushRestores()
     self.pending = false
     -- Viewport establishes the content rectangle before the minimap is placed.
-    for _, id in ipairs({"viewport", "minimap", "buttonDrawer", "tracker", "worldQuests"}) do
+    for _, id in ipairs({"viewport", "minimap", "buttonDrawer", "tracker", "worldQuests", "messenger"}) do
         local module = NemUI.Modules.registry[id]
         if module and module.enabled and module.ApplyLayout then
             local ok, err = NemUI:SafeCall(module.ApplyLayout, module)
