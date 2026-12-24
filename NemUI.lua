@@ -1,7 +1,7 @@
 local addonName, NemUI = ...
 
 NemUI.name = addonName
-NemUI.version = "0.4.0-dev"
+NemUI.version = "0.5.0-dev"
 NemUI.initialized = false
 NemUI.ready = false
 NemUI.errors = {}

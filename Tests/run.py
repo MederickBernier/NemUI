@@ -26,6 +26,7 @@ class CoreChecks(unittest.TestCase):
         self.lua = LuaRuntime(unpack_returned_tuples=True)
         self.lua.execute((ROOT / 'Tests/WoWMock.lua').read_text(encoding='utf-8'))
         self.lua.execute((ROOT / 'Tests/QuestMock.lua').read_text(encoding='utf-8'))
+        self.lua.execute((ROOT / 'Tests/ToolsMock.lua').read_text(encoding='utf-8'))
         self.ns = self.lua.table()
         self.lua.globals().NemUI = self.ns
         self.load = self.lua.eval('function(source, name, namespace) local f = assert(loadstring(source, "@" .. name)); return f("NemUI", namespace) end')
@@ -1074,6 +1075,87 @@ class QuestChecks(unittest.TestCase):
             Test:Advance(0.2)
             assert(not next(NemUI.Quests.owners) and not next(NemUI.Quests.timers))
             Test:Advance(60); assert(not next(NemUI.Quests.records) and #NemUI.errors == 0)
+        ''')
+
+
+class ToolsChecks(unittest.TestCase):
+    setUp = CoreChecks.setUp
+    run_lua = CoreChecks.run_lua
+    login = CoreChecks.login
+
+    def test_cvar_leases_restore_only_owned_values_and_defer_in_combat(self):
+        self.login()
+        self.run_lua('''
+            local owner={id="fixture"}; local other={id="other"}
+            assert(NemUI.Tools:AcquireCVars(owner,{Sound_SFXVolume=0.9}))
+            assert(not NemUI.Tools:AcquireCVars(other,{Sound_SFXVolume=1}))
+            Test.cvars.Sound_SFXVolume="0.6"; NemUI.Tools:ReleaseCVars(owner)
+            assert(Test.cvars.Sound_SFXVolume == "0.6")
+            assert(NemUI.Tools:AcquireCVars(owner,{Sound_SFXVolume=0.9}))
+            Test.combat=true; NemUI.Tools:ReleaseCVars(owner)
+            assert(Test.cvars.Sound_SFXVolume == "0.9")
+            Test.combat=false; Test:Fire("PLAYER_REGEN_ENABLED")
+            assert(Test.cvars.Sound_SFXVolume == "0.6" and not next(NemUI.Tools.leases))
+            assert(not NemUI.Tools:AcquireCVars(owner,{missing=1}))
+        ''')
+
+    def test_vendor_excludes_locked_quest_equipment_set_and_protected_items(self):
+        self.login()
+        self.run_lua('''
+            Test:Junk(1,1); Test:Junk(2,2,{isLocked=true}); Test:Junk(3,3,{quest=true})
+            Test:Junk(4,4,{inSet=true}); Test:Junk(5,5); Test:Junk(6,6)
+            Test.itemData[5].equipLoc="INVTYPE_HEAD"
+            assert(NemUI.Profiles:SetModuleOptions("vendor",{sellJunk=true,excludedItems={["6"]=true}}))
+            assert(NemUI.Profiles:SetModuleEnabled("vendor",true))
+            Test:OpenMerchant(); Test:Advance(2)
+            assert(#Test.sales == 1 and Test.sales[1] == 1)
+            local session=NemUI.Modules.registry.vendor.session
+            assert(session.items == 2 and session.money == 50 and session.reported)
+            assert(Test.bags[0][2] and Test.bags[0][3] and Test.bags[0][4] and Test.bags[0][5] and Test.bags[0][6])
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_vendor_stack_limit_and_failed_sale_are_not_overreported(self):
+        self.login()
+        self.run_lua('''
+            Test:Junk(1,1); Test:Junk(2,2)
+            assert(NemUI.Profiles:SetModuleOptions("vendor",{sellJunk=true,maxStacks=1}))
+            assert(NemUI.Profiles:SetModuleEnabled("vendor",true))
+            Test:OpenMerchant(); Test:Advance(1)
+            assert(#Test.sales == 1 and NemUI.Modules.registry.vendor.session.limit)
+            Test:CloseMerchant(); Test.saleFailure=true; Test:OpenMerchant(); Test:Advance(1)
+            assert(NemUI.Modules.registry.vendor.session.items == 0 and Test.bags[0][2])
+        ''')
+
+    def test_vendor_closed_cursor_combat_and_stale_open_do_not_sell(self):
+        self.login()
+        self.run_lua('''
+            Test:Junk(1,1)
+            assert(NemUI.Profiles:SetModuleOptions("vendor",{sellJunk=true}))
+            assert(NemUI.Profiles:SetModuleEnabled("vendor",true))
+            Test:OpenMerchant(); Test:CloseMerchant(); Test:Advance(1); assert(#Test.sales == 0)
+            Test.cursorItem=true; Test:OpenMerchant(); Test:Advance(1); assert(#Test.sales == 0)
+            Test.cursorItem=false; Test.combat=true; Test:OpenMerchant(); Test:Advance(1); assert(#Test.sales == 0)
+            Test.combat=false; Test:CloseMerchant(); Test:OpenMerchant(); Test:CloseMerchant(); Test:OpenMerchant()
+            Test:Advance(1); assert(#Test.sales == 1 and #NemUI.errors == 0)
+        ''')
+
+    def test_vendor_guild_repair_falls_back_only_when_allowed(self):
+        self.login()
+        self.run_lua('''
+            Test.repairCost=1000; Test.guildRepair=true; Test.guildAllowance=-1; Test.guildBalance=5000
+            assert(NemUI.Profiles:SetModuleOptions("vendor",{repair=true}))
+            assert(NemUI.Profiles:SetModuleEnabled("vendor",true))
+            Test:OpenMerchant(); Test:Advance(1)
+            assert(Test.repairs[1] == true and Test.repairCost == 0)
+            Test:CloseMerchant(); Test.repairCost=1000; Test.guildFailure=true
+            Test:OpenMerchant(); Test:Advance(1)
+            assert(Test.repairs[2] == true and Test.repairs[3] == false and Test.repairCost == 0)
+            Test:CloseMerchant(); Test.repairCost=1000
+            assert(NemUI.Profiles:SetModuleOption("vendor","personalFallback",false))
+            Test:OpenMerchant(); Test:Advance(1)
+            assert(Test.repairCost == 1000 and NemUI.Modules.registry.vendor.session.repairFailed)
+            assert(#NemUI.errors == 0)
         ''')
 
 
