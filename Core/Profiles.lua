@@ -76,6 +76,26 @@ function Profiles:InitializeDatabase()
                 end
             end
         end
+        local replacementVersion=db.nativeReplacementVersion or 0
+        if type(replacementVersion) ~= "number" or replacementVersion % 1 ~= 0 or replacementVersion < 0 or replacementVersion > 1 then
+            error("Invalid or newer native-replacement settings; original database was retained.")
+        end
+        if replacementVersion < 1 then
+            local function integrate(layer)
+                for id,key in pairs({bags="nativeRouting",character="nativeRouting",tracker="hideBlizzard"}) do
+                    local entry=layer.modules and layer.modules[id]
+                    if entry and entry.options then entry.options[key]=true end
+                end
+            end
+            for _,profile in pairs(db.profiles) do integrate(profile) end
+            for _,character in pairs(db.characters) do
+                for _,layers in pairs(character.overrides) do
+                    integrate(layers.character)
+                    for _,settings in pairs(layers.specializations) do integrate(settings) end
+                end
+            end
+            db.nativeReplacementVersion=1
+        end
         db.schemaVersion = self.schemaVersion
         return db
     end)

@@ -4,7 +4,7 @@ local competitors={"Baganator","Bagnon","AdiBags","BetterBags","ArkInventory","I
 
 NemUI.Modules:Register("bags",{
     title="Bags",description="Current carried bags, search, display categories and deliberate native item actions. Bank/alt inventory is separate future work.",defaultEnabled=false,
-    defaults={width=1000,height=740,x=0.5,y=0.5,iconSize=40,locked=false,respectPanels=true,showEmpty=true,nativeRouting=false,
+    defaults={width=1000,height=740,x=0.5,y=0.5,iconSize=40,locked=false,respectPanels=true,showEmpty=true,nativeRouting=true,
         sortView="slot",showLevel=true,showQuality=true,showBinding=true,showSet=true,showReagent=true,showCollection=true,
         favorites={},lockedItems={},categoryOverrides={},categoryOrder=NemUI:Copy(B.categories)},
     ValidateOptions=function(self,o) return B:ValidateOptions(o) end,

@@ -2,13 +2,13 @@ local _, NemUI = ...
 local C,T,L=NemUI.Character,NemUI.Tools,NemUI.Layout
 
 NemUI.Modules:Register("character",{
-    title="Character stats and gear",description="A separate player panel for current stats, equipped gear, raw item comparisons and manual equipment sets.",
+    title="Character stats and gear",description="NemUI character window for stats, equipped gear, raw item comparisons and manual equipment sets; uses normal character controls when enabled.",
     defaultEnabled=false,
-    defaults={width=1000,height=740,x=0.5,y=0.5,fontSize=12,locked=false,respectPanels=true,hideInCombat=true,classTint=true,
+    defaults={width=1000,height=740,x=0.5,y=0.5,fontSize=12,locked=false,respectPanels=true,hideInCombat=true,classTint=true,nativeRouting=true,
         autoRole=true,attributes=true,secondary=true,defense=true,general=true,showDurability=true,showEnhancements=true,
         groupOrder={"attributes","secondary","defense","general"}},
     ValidateOptions=function(self,o)
-        local ok,err=T:Validate(o,{"locked","respectPanels","hideInCombat","classTint","autoRole","attributes","secondary","defense","general","showDurability","showEnhancements"},
+        local ok,err=T:Validate(o,{"locked","respectPanels","hideInCombat","classTint","nativeRouting","autoRole","attributes","secondary","defense","general","showDurability","showEnhancements"},
             {width={860,1200},height={640,1000},x={0,1},y={0,1},fontSize={10,18}})
         if not ok then return false,err end
         if o.fontSize % 1 ~= 0 then return false,"Font size must be a whole number." end
@@ -83,14 +83,17 @@ NemUI.Modules:Register("character",{
             if self.Render then self:Render() end
         end
         if NemUI.pendingApply then self.selectedSet=nil; self:Visible(); return end
+        if self.window then self:Visible() end
         if not self.window or not self.window:IsVisible() or self.refreshTimer then return end
         self.refreshTimer=self:After(0.15,function(module)
             module.refreshTimer=nil; module:Guard(module.RefreshData,module)
         end)
     end,
-    NativeCharacter=function(self)
+    NativeCharacter=function(self,tab)
         if NemUI:IsInCombat() or NemUI.pendingApply then return false,"Leave combat and finish pending profile changes first." end
-        if not C:Call(ToggleCharacter,"PaperDollFrame").ok then return false,"Native character controls are unavailable." end
+        if self.CloseReplacement then self:CloseReplacement() end
+        local fn=self.NativeCharacterFunction and self:NativeCharacterFunction() or ToggleCharacter
+        if not C:Call(fn,tab or "PaperDollFrame").ok then return false,"Native character controls are unavailable." end
         return true
     end,
     SelectSet=function(self,reference)
@@ -152,16 +155,18 @@ NemUI.Modules:Register("character",{
         end
         self:RegisterEvent("PLAYER_REGEN_DISABLED",function(module) module:Guard(function() module.selectedSet=nil; module.snapshot=nil; module:ApplyLayout(); module:Render() end) end)
         self:RegisterEvent("PLAYER_REGEN_ENABLED",function(module) module:Guard(function() module:ApplyLayout(); module:RequestRefresh() end) end)
+        self:RegisterEvent("ADDON_LOADED",function(module) module:Guard(function() module:ObserveCharacter(); module:UpdateCharacterRouting() end) end)
         self:Guard(function()
             if self.CreateWindow then
                 if not self.window then self:CreateWindow() end
+                self:ObserveCharacter(); self:UpdateCharacterRouting()
                 L:Activate("character"); self:ApplyLayout()
             end
         end)
     end,
     OnOptionsChanged=function(self)
         self.selectedSet=nil; self.comparison=nil
-        self:Guard(function() self:ApplyLayout(); self:RequestRefresh() end)
+        self:Guard(function() self:UpdateCharacterRouting(); self:ApplyLayout(); self:RequestRefresh() end)
     end,
     OnDisable=function(self)
         self.refreshTimer=nil; self.snapshot=nil; self.comparison=nil; self.selectedSet=nil; self.requests={}; self.requestOrder={}; self.desiredVisible=false
@@ -169,7 +174,9 @@ NemUI.Modules:Register("character",{
         if self.compareInput then self.compareInput:SetText(""); self.compareInput:ClearFocus() end
         if self.tooltipOwner and GameTooltip and GameTooltip:IsOwned(self.tooltipOwner) then GameTooltip:Hide() end
         self.tooltipOwner=nil
+        if self.ReleaseCharacterRouting then self:ReleaseCharacterRouting() end
         if self.windowReady and self.Render then self:Render() end
         L:Deactivate("character")
+        if self.SyncCharacterButton then self:SyncCharacterButton() end
     end,
 })

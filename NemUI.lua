@@ -1,7 +1,7 @@
 local addonName, NemUI = ...
 
 NemUI.name = addonName
-NemUI.version = "0.9.0-dev"
+NemUI.version = "0.9.1-dev"
 NemUI.initialized = false
 NemUI.ready = false
 NemUI.errors = {}
@@ -132,13 +132,19 @@ SlashCmdList["NEMUI"] = function(message)
     elseif command == "character" or command == "stats" or command == "gear" then
         if not NemUI.ready then NemUI:Print("NemUI is not ready yet."); return end
         local module=NemUI.Modules.registry.character
-        local settings=(message or ""):match("^%s*%S+%s+(%S+)") == "settings"
-        if not module.enabled or settings then
+        local sub=(message or ""):match("^%s*%S+%s+(%S+)")
+        if sub == "native" then
+            local ok,err=module:Guard(module.NativeCharacter,module); if ok == false then NemUI:Print(err) end
+        elseif not module.enabled or sub == "settings" then
             NemUI.Options:OpenCharacter()
             if not module.enabled then NemUI:Print("Enable Character stats and gear here to open the panel.") end
         else
             local ok,err=module:Guard(function()
                 if command == "character" then return module:Toggle() end
+                if module:GetOptions().nativeRouting then
+                    local opened,openError=module:OpenReplacement(true)
+                    if not opened then return false,openError end
+                end
                 module.desiredVisible=true; module:ApplyLayout(); module:SelectTab(command == "gear" and "gear" or "stats")
                 return true
             end)

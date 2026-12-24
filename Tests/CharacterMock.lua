@@ -69,7 +69,21 @@ C_EquipmentSet={
     UseEquipmentSet=function(id) Test.equippedSets[#Test.equippedSets+1]=id; return not Test.rejectSet end,
 }
 function CursorHasItem() return Test.cursorItem == true end
-function ToggleCharacter(tab) Test.nativeCharacter=tab end
+Enum.GameRule=Enum.GameRule or {}; Enum.GameRule.CharacterPanelDisabled=1001
+C_GameRules={IsGameRuleActive=function() return Test.characterDisallowed == true end}
+CharacterFrame=CreateFrame("Frame","CharacterFrame",UIParent); CharacterFrame:Hide()
+function HideUIPanel(frame) frame:Hide() end
+function ToggleCharacter(tab,onlyShow)
+    if Test.characterDisallowed then return end
+    Test.nativeCharacter=tab
+    if CharacterFrame:IsShown() and CharacterFrame.activeSubframe == tab and not onlyShow then CharacterFrame:Hide()
+    else CharacterFrame.activeSubframe=tab; CharacterFrame:Show() end
+end
+CharacterMicroButton=CreateFrame("Button",nil,UIParent)
+function CharacterMicroButton:SetPushed() self.pushed=true end
+function CharacterMicroButton:SetNormal() self.pushed=false end
+function CharacterMicroButton:UpdateMicroButton() self.pushed=CharacterFrame:IsShown() end
+CharacterMicroButton:SetScript("OnClick",function() ToggleCharacter("PaperDollFrame") end)
 function GetCursorInfo() if Test.cursorLink then return "item",1003,Test.cursorLink end end
 function ClearCursor() Test.cursorLink=nil; Test.cursorItem=false end
 function HandleModifiedItemClick(link) if Test.modifiedClick then Test.linkOpened=link end end

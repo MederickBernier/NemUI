@@ -1,7 +1,7 @@
 ## Interface: 120107
 ## Title: NemUI
 ## Notes: Modular interface suite with settings, profiles, and independent modules.
-## Version: 0.9.0-dev
+## Version: 0.9.1-dev
 ## SavedVariables: NemUIDB, NemUIChatDB
 
 NemUI.lua
@@ -35,6 +35,7 @@ Modules/CraftingOrders.lua
 Modules/Messenger.lua
 Modules/MessengerUI.lua
 Modules/Character.lua
+Modules/CharacterRouting.lua
 Modules/CharacterUI.lua
 Modules/Bags.lua
 Modules/BagsRouting.lua

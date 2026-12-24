@@ -1,13 +1,14 @@
 local _, NemUI = ...
 local UI,Quests,Layout=NemUI.QuestUI,NemUI.Quests,NemUI.Layout
+local C,T=NemUI.Character,NemUI.Tools
 
 NemUI.Modules:Register("tracker",{
     title="Objective tracker",
-    description="Shared quest/world-quest objectives, grouping and progress. Blizzard's tracker remains available by default.",
+    description="Quest/world-quest tracker replacement, with native fallback for objectives not yet covered by NemUI.",
     defaultEnabled=false,
     defaults={width=340,height=460,x=1,y=0.2,locked=true,respectPanels=true,fontSize=12,watchedOnly=true,nearbyWorld=false,
         showWorld=true,currentZone=false,completed="show",groupBy="kind",sort="distance",hideInCombat=false,hideInInstances=false,
-        mouseover=false,hideBlizzard=false},
+        mouseover=false,hideBlizzard=true},
 
     ValidateOptions=function(self,o)
         local ranges={width={260,600},height={180,900},x={0,1},y={0,1},fontSize={10,18}}
@@ -24,6 +25,45 @@ NemUI.Modules:Register("tracker",{
     NativeConflict=function(self)
         for _,name in ipairs({"HorizonSuite","KalielsTracker","SylingTracker","SorhaQuestLog"}) do
             if C_AddOns and C_AddOns.IsAddOnLoaded(name) then return name .. " is loaded; native tracker suppression is unavailable" end
+        end
+    end,
+
+    NativeFallback=function(self)
+        local conflict=self:NativeConflict(); if conflict then return conflict end
+        local _,kind=GetInstanceInfo()
+        if kind and kind ~= "none" then return "Native tracker handles instance/scenario objectives." end
+        local frame=ObjectiveTrackerFrame
+        local modules=frame and frame.modules
+        if not T:Plain(modules) or type(modules) ~= "table" then return "Native objective coverage is unavailable." end
+        for _,module in pairs(modules) do
+            if not T:Plain(module) or (type(module) ~= "table" and type(module) ~= "userdata") then return "Native objective coverage is unavailable." end
+            local active=C:Call(module.HasContents,module)[1]
+            if type(active) ~= "boolean" then return "Native objective coverage is unavailable." end
+            if active and module ~= QuestObjectiveTracker and module ~= WorldQuestObjectiveTracker and module ~= CampaignQuestObjectiveTracker then
+                return "Native tracker handles additional objective types."
+            end
+        end
+    end,
+
+    ObserveNative=function(self,frame)
+        if not frame or self.hookedNative == frame then return end
+        self.hookedNative=frame
+        frame:HookScript("OnShow",function()
+            if self.nativeChange then return end
+            if self.nativeSnapshot then self.nativeSnapshot.wanted=true end
+            if self.enabled then
+                if not NemUI:IsInCombat() then self:Render()
+                elseif self:GetOptions().hideBlizzard then self.window:Hide() end
+            end
+        end)
+        frame:HookScript("OnHide",function()
+            if self.nativeSnapshot and not self.nativeChange then self.nativeSnapshot.wanted=false end
+        end)
+        if type(frame.Update) == "function" then
+            hooksecurefunc(frame,"Update",function()
+                if not self.enabled or self.nativeSyncTimer then return end
+                self.nativeSyncTimer=self:After(0.1,function(module) module.nativeSyncTimer=nil; module:Render() end)
+            end)
         end
     end,
 
@@ -56,24 +96,13 @@ NemUI.Modules:Register("tracker",{
 
     SyncNative=function(self)
         if NemUI:IsInCombat() then return end
-        local _,kind=GetInstanceInfo()
-        local wanted=self.enabled and self:GetOptions().hideBlizzard and self:IsVisibleContext() and (not kind or kind == "none")
-        self.nativeWarning=wanted and self:NativeConflict() or nil
+        local wanted=self.enabled and self:GetOptions().hideBlizzard and self:IsVisibleContext()
+        self.nativeWarning=wanted and self:NativeFallback() or nil
         if self.nativeWarning then wanted=false end
         local frame=ObjectiveTrackerFrame
+        self:ObserveNative(frame)
         if wanted and frame then
             if not self.nativeSnapshot then self.nativeSnapshot={frame=frame,wanted=frame:IsShown()} end
-            if self.hookedNative ~= frame then
-                self.hookedNative=frame
-                frame:HookScript("OnShow",function()
-                    if self.nativeChange or not self.nativeSnapshot then return end
-                    self.nativeSnapshot.wanted=true
-                    if self.enabled and not NemUI:IsInCombat() then self.nativeChange=true; frame:Hide(); self.nativeChange=false end
-                end)
-                frame:HookScript("OnHide",function()
-                    if self.nativeSnapshot and not self.nativeChange then self.nativeSnapshot.wanted=frame:IsShown() end
-                end)
-            end
             self.nativeChange=true; frame:Hide(); self.nativeChange=false
         else self:RestoreNative() end
     end,
@@ -97,7 +126,8 @@ NemUI.Modules:Register("tracker",{
         for i=#entries+1,#self.rows do self.rows[i]:Hide() end
         self.content:SetSize(width,math.max(1,height))
         self.empty:SetText(count == 0 and (Quests.scanning and "Loading objectives..." or "No quests match the tracker settings.") or "")
-        self.window:SetShown(self:IsVisibleContext())
+        local fallback=self:GetOptions().hideBlizzard and self:NativeFallback()
+        self.window:SetShown(self:IsVisibleContext() and not fallback)
         self:SyncNative()
     end,
 
@@ -126,10 +156,13 @@ NemUI.Modules:Register("tracker",{
         Quests:Acquire(self,function(module) module:Render() end,function() return Quests:MapsFor("zone") end)
         self:UpdateFade()
         self:ApplyLayout()
-        self:RegisterEvent("PLAYER_REGEN_DISABLED",function(module) module.window:SetShown(module:IsVisibleContext()) end)
+        self:RegisterEvent("PLAYER_REGEN_DISABLED",function(module)
+            local nativeShown=module:GetOptions().hideBlizzard and ObjectiveTrackerFrame and ObjectiveTrackerFrame:IsShown()
+            module.window:SetShown(module:IsVisibleContext() and not nativeShown)
+        end)
         self:RegisterEvent("PLAYER_REGEN_ENABLED",function(module) module:Render() end)
-        self:RegisterEvent("PLAYER_ENTERING_WORLD",function(module) module:SyncNative() end)
-        self:RegisterEvent("ADDON_LOADED",function(module) module:SyncNative() end)
+        self:RegisterEvent("PLAYER_ENTERING_WORLD",function(module) module:Render() end)
+        self:RegisterEvent("ADDON_LOADED",function(module) module:Render() end)
     end,
 
     OnOptionsChanged=function(self)
@@ -139,6 +172,7 @@ NemUI.Modules:Register("tracker",{
     end,
 
     OnDisable=function(self)
+        self.nativeSyncTimer=nil
         Quests:Release(self)
         self.window:StopMovingOrSizing()
         UI:HideTooltip(self)

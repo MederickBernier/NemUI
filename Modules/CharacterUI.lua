@@ -22,15 +22,18 @@ local function font(text,size) text:SetFont("Fonts/FRIZQT__.TTF",size,"") end
 
 function m:CanShow()
     return self.enabled and self.contentFits and not L:IsSuspended() and not NemUI.pendingApply
+        and self:CharacterAccess() ~= false
         and (not self:GetOptions().hideInCombat or not NemUI:IsInCombat())
 end
 function m:Visible()
     self.layoutChanging=true
     self.window:SetShown(self.desiredVisible == true and self:CanShow())
     self.layoutChanging=false
+    self:SyncCharacterButton()
 end
 function m:Toggle()
     if not self.enabled then return false,"Enable Character stats and gear in settings first." end
+    if self:GetOptions().nativeRouting then return self:OpenReplacement(false) end
     self.desiredVisible=not self.desiredVisible; self:ApplyLayout()
     if self.window:IsVisible() then self:RefreshData() end
     return true
@@ -214,6 +217,8 @@ function m:RenderContents()
     self.statusLabel:SetText(self.feedbackText or (self.snapshot and self.snapshot.stats.restricted and "Stats are currently restricted. Unavailable values are not inferred or retained."
         or "Current player only. Raw item differences do not predict upgrades. DR calculations are unavailable."))
     self.nativeButton:SetEnabled(not NemUI:IsInCombat() and not NemUI.pendingApply)
+    self.reputationButton:SetEnabled(not NemUI:IsInCombat() and not NemUI.pendingApply)
+    self.currencyButton:SetEnabled(not NemUI:IsInCombat() and not NemUI.pendingApply)
 end
 function m:Render() return self:Guard(self.RenderContents,self) end
 
@@ -303,12 +308,17 @@ function m:CreateWindow()
     self.equipButton:ClearAllPoints(); self.equipButton:SetPoint("BOTTOMLEFT",16,44)
     self.nativeButton=button(window,"Native character",244,0,190,function() return self:NativeCharacter() end)
     self.nativeButton:ClearAllPoints(); self.nativeButton:SetPoint("BOTTOMRIGHT",-16,44)
+    self.reputationButton=button(window,"Reputation",244,0,136,function() return self:NativeCharacter("ReputationFrame") end)
+    self.reputationButton:ClearAllPoints(); self.reputationButton:SetPoint("BOTTOMLEFT",244,44)
+    self.currencyButton=button(window,"Currencies",392,0,136,function() return self:NativeCharacter("TokenFrame") end)
+    self.currencyButton:ClearAllPoints(); self.currencyButton:SetPoint("BOTTOMLEFT",392,44)
     self.statusLabel=label(window,"",16,0,950); self.statusLabel:ClearAllPoints(); self.statusLabel:SetPoint("BOTTOMLEFT",16,12)
     window:SetScript("OnShow",function() self:Guard(self.RefreshData,self) end)
     window:SetScript("OnHide",function()
         window:StopMovingOrSizing(); self.compareInput:ClearFocus()
         if not self.layoutChanging then self.desiredVisible=false end
         if self.tooltipOwner and GameTooltip and GameTooltip:IsOwned(self.tooltipOwner) then GameTooltip:Hide() end
+        self:SyncCharacterButton()
     end)
     self.selectedSlot=1; self.tab="stats"
     for key,page in pairs(self.pages) do page:SetShown(key == "stats") end

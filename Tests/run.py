@@ -75,6 +75,36 @@ class CoreChecks(unittest.TestCase):
             assert(not Test.messages[#Test.messages]:find("announce",1,true) and #NemUI.errors == 0)
         ''')
 
+    def test_replacement_migration_updates_old_layers_once_and_preserves_module_choices(self):
+        self.run_lua('''
+            NemUIDB={schemaVersion=2,profiles={Default={modules={
+                bags={enabled=true,options={nativeRouting=false,favorites={["301"]=true}}},
+                character={enabled=false,options={nativeRouting=false}},tracker={enabled=false,options={hideBlizzard=false}}
+            }}},characters={["Neiwa-Zul'jin"]={profileName="Default",scope="specialization",overrides={Default={
+                character={modules={bags={options={nativeRouting=false}}}},
+                specializations={["71"]={modules={character={options={nativeRouting=false}},tracker={options={hideBlizzard=false}}}}}
+            }}}},future={keep=true}}
+        ''')
+        self.login()
+        self.run_lua('''
+            assert(NemUIDB.nativeReplacementVersion == 1 and NemUIDB.future.keep)
+            assert(NemUI.profile.modules.bags.enabled and NemUI.profile.modules.bags.options.nativeRouting)
+            assert(not NemUI.profile.modules.character.enabled and NemUI.profile.modules.character.options.nativeRouting)
+            assert(not NemUI.profile.modules.tracker.enabled and NemUI.profile.modules.tracker.options.hideBlizzard)
+            assert(NemUI.profile.modules.bags.options.favorites["301"])
+            assert(NemUI.Profiles:SetModuleOption("bags","nativeRouting",false))
+            assert(NemUI.Profiles:InitializeDatabase())
+            assert(not NemUI.Profiles:Resolve().modules.bags.options.nativeRouting)
+        ''')
+
+    def test_future_replacement_metadata_is_retained_without_partial_migration(self):
+        self.run_lua('''
+            NemUIDB={schemaVersion=2,nativeReplacementVersion=99,profiles={Default={modules={bags={options={nativeRouting=false}}}}},characters={}}
+            local original=NemUIDB
+            assert(not NemUI.Profiles:InitializeDatabase())
+            assert(NemUIDB == original and not original.profiles.Default.modules.bags.options.nativeRouting)
+        ''')
+
     def test_migration_retains_unknown_data_and_future_schema_is_preserved(self):
         self.run_lua('NemUIDB = {schemaVersion=1, future={example=42}}')
         self.login()
@@ -860,7 +890,7 @@ class QuestChecks(unittest.TestCase):
             local tracker=NemUI.Modules.registry.tracker
             local browser=NemUI.Modules.registry.worldQuests
             assert(tracker.window:IsShown() and browser.window:IsShown())
-            assert(#browser.filteredRecords == 2 and ObjectiveTrackerFrame:IsShown())
+            assert(#browser.filteredRecords == 2 and not ObjectiveTrackerFrame:IsShown())
             local target
             for _,row in ipairs(browser.rows) do if row.record.questID == 2002 then target=row end end
             assert(target); target:Click("LeftButton")
@@ -885,6 +915,36 @@ class QuestChecks(unittest.TestCase):
             assert(browser:Filter("reward","currency"))
             assert(#browser.filteredRecords == 1 and browser.filteredRecords[1].questID == 2002)
             assert(NemUI.Quests.generation == generation and NemUI.Modules.registry.minimap.generation == mapGeneration)
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_default_tracker_replacement_falls_back_for_additional_objectives(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.profile.modules.tracker.options.hideBlizzard)
+            assert(NemUI.Profiles:SetModuleEnabled("tracker",true)); Test:Advance(0.3)
+            local m=NemUI.Modules.registry.tracker
+            assert(m.window:IsShown() and not ObjectiveTrackerFrame:IsShown())
+            local achievements={HasContents=function() return Test.hasAchievements == true end}
+            ObjectiveTrackerFrame.modules[#ObjectiveTrackerFrame.modules+1]=achievements
+            Test.hasAchievements=true; ObjectiveTrackerFrame:Update(); Test:Advance(0.2)
+            assert(not m.window:IsShown() and ObjectiveTrackerFrame:IsShown())
+            Test.hasAchievements=false; ObjectiveTrackerFrame:Update(); Test:Advance(0.2)
+            assert(m.window:IsShown() and not ObjectiveTrackerFrame:IsShown())
+            Test.instanceType="party"; Test:Fire("PLAYER_ENTERING_WORLD")
+            assert(not m.window:IsShown() and ObjectiveTrackerFrame:IsShown())
+            assert(#NemUI.errors == 0)
+        ''')
+
+    def test_unknown_native_tracker_coverage_keeps_one_native_owner(self):
+        self.login()
+        self.run_lua('''
+            assert(NemUI.Profiles:SetModuleEnabled("tracker",true)); Test:Advance(0.3)
+            local m=NemUI.Modules.registry.tracker
+            ObjectiveTrackerFrame.modules={{HasContents=function() error("PRIVATE_TRACKER_COVERAGE") end}}
+            ObjectiveTrackerFrame:Update(); Test:Advance(0.2)
+            assert(not m.window:IsShown() and ObjectiveTrackerFrame:IsShown() and m.nativeWarning)
+            for _,v in ipairs(Test.errors) do assert(not v:find("PRIVATE_TRACKER_COVERAGE",1,true)) end
             assert(#NemUI.errors == 0)
         ''')
 
@@ -2139,6 +2199,62 @@ class CharacterChecks(unittest.TestCase):
             assert(m.snapshot.gear.bySlot[1].state == "ready" and #Test.equippedSets == 0 and #NemUI.errors == 0)
         ''')
 
+    def test_normal_character_key_and_microbutton_use_nemui_and_track_open_state(self):
+        self.enable()
+        self.run_lua('''
+            local m=Test.character; assert(m:GetOptions().nativeRouting)
+            ToggleCharacter("PaperDollFrame")
+            assert(m.window:IsVisible() and m.tab == "gear" and not CharacterFrame:IsShown() and CharacterMicroButton.pushed)
+            ToggleCharacter("PaperDollFrame",true); assert(m.window:IsVisible())
+            CharacterMicroButton:Click(); assert(not m.window:IsShown() and not CharacterMicroButton.pushed)
+            CharacterMicroButton:Click(); assert(m.window:IsVisible() and CharacterMicroButton.pushed)
+            assert(#Test.equippedSets == 0 and #NemUI.errors == 0)
+        ''')
+
+    def test_character_native_tabs_and_escape_do_not_reenter_the_replacement(self):
+        self.enable()
+        self.run_lua('''
+            local m=Test.character; ToggleCharacter("PaperDollFrame")
+            m.reputationButton:Click()
+            assert(not m.window:IsShown() and CharacterFrame:IsShown() and Test.nativeCharacter == "ReputationFrame")
+            ToggleCharacter("PaperDollFrame"); assert(m.window:IsVisible() and not CharacterFrame:IsShown())
+            m.currencyButton:Click(); assert(Test.nativeCharacter == "TokenFrame" and not m.window:IsShown())
+            ToggleCharacter("PaperDollFrame"); SlashCmdList.NEMUI("character native")
+            assert(Test.nativeCharacter == "PaperDollFrame" and CharacterFrame:IsShown() and not m.window:IsShown())
+            assert(#Test.equippedSets == 0 and #NemUI.errors == 0)
+        ''')
+
+    def test_character_routing_fallback_restoration_and_later_writers_are_preserved(self):
+        self.enable()
+        self.run_lua('''
+            local m=Test.character; local original=m.characterRoute.before
+            ToggleCharacter("PaperDollFrame"); Test.combat=true; Test:Fire("PLAYER_REGEN_DISABLED")
+            ToggleCharacter("PaperDollFrame"); assert(CharacterFrame:IsShown() and not m.window:IsShown())
+            Test.combat=false; Test:Fire("PLAYER_REGEN_ENABLED"); assert(not m.window:IsShown())
+            ToggleCharacter("PaperDollFrame"); Test.characterDisallowed=true; Test:Fire("ADDON_RESTRICTION_STATE_CHANGED",1,1)
+            assert(not m.window:IsShown())
+            Test.characterDisallowed=false; Test:Fire("ADDON_RESTRICTION_STATE_CHANGED",1,0); Test:Advance(0.2)
+            assert(NemUI.Profiles:SetModuleOption("character","nativeRouting",false)); assert(ToggleCharacter == original)
+            assert(NemUI.Profiles:SetModuleOption("character","nativeRouting",true))
+            local held=ToggleCharacter; local later=function() Test.characterLater=true end
+            ToggleCharacter=later; held("PaperDollFrame")
+            assert(m.characterRoutingYielded and ToggleCharacter == later and not m.window:IsShown())
+            assert(NemUI.Profiles:SetModuleEnabled("character",false)); assert(ToggleCharacter == later)
+            assert(#Test.equippedSets == 0 and #NemUI.errors == 0)
+        ''')
+
+    def test_character_routing_releases_in_combat_and_old_wrappers_stay_inert(self):
+        self.enable()
+        self.run_lua('''
+            local m=Test.character; local original=m.characterRoute.before; local old=ToggleCharacter
+            Test.combat=true; m:Guard(function() error("PRIVATE_REPLACEMENT_FAILURE") end)
+            assert(not m.enabled and NemUI.Layout.restores["character-routing"])
+            old("PaperDollFrame"); assert(CharacterFrame:IsShown())
+            Test.combat=false; Test:Fire("PLAYER_REGEN_ENABLED"); assert(ToggleCharacter == original)
+            old("TokenFrame"); assert(not m.window:IsShown() and Test.nativeCharacter == "TokenFrame")
+            for _,v in ipairs(Test.errors) do assert(not v:find("PRIVATE_REPLACEMENT_FAILURE",1,true)) end
+        ''')
+
     def test_stats_keep_rating_percentage_and_native_averages_distinct(self):
         self.login()
         self.run_lua('''
@@ -2314,7 +2430,7 @@ class BagsChecks(unittest.TestCase):
     def test_combat_ui_suspension_native_visibility_and_disable_release_resources(self):
         self.enable()
         self.run_lua('''
-            local m=Test.bagModule; m:Toggle(); assert(not Test.nativeBags)
+            local m=Test.bagModule; assert(NemUI.Profiles:SetModuleOption("bags","nativeRouting",false)); m:Toggle(); assert(not Test.nativeBags)
             OpenAllBags(); assert(Test.nativeBags and not m.window:IsShown())
             m:Open(); Test.combat=true; Test:Fire("PLAYER_REGEN_DISABLED")
             assert(not m.window:IsVisible() and not m.snapshot and #Test.nativeClicks == 0)
@@ -2352,11 +2468,12 @@ class BagsChecks(unittest.TestCase):
             assert(#Test.nativeClicks == 0 and #NemUI.errors == 0)
         ''')
 
-    def test_optional_native_routing_toggles_opens_closes_and_restores_functions(self):
+    def test_default_native_routing_can_opt_out_and_restores_functions(self):
         self.enable()
         self.run_lua('''
-            local m=Test.bagModule; local original=ToggleBackpack
-            assert(not m:GetOptions().nativeRouting); ToggleBackpack(); assert(Test.nativeBags and not m.window:IsShown())
+            local m=Test.bagModule; local original=m.routeLeases.ToggleBackpack.before
+            assert(m:GetOptions().nativeRouting); assert(NemUI.Profiles:SetModuleOption("bags","nativeRouting",false))
+            ToggleBackpack(); assert(Test.nativeBags and not m.window:IsShown())
             CloseAllBags(); assert(NemUI.Profiles:SetModuleOption("bags","nativeRouting",true))
             ToggleBackpack(); assert(m.window:IsVisible() and not Test.nativeBags)
             CloseBackpack(); assert(not m.window:IsShown())
@@ -2396,7 +2513,7 @@ class BagsChecks(unittest.TestCase):
     def test_routing_failure_cleanup_defers_restoration_in_combat_without_blocking_native_calls(self):
         self.enable()
         self.run_lua('''
-            local m=Test.bagModule; local original=ToggleBackpack
+            local m=Test.bagModule; local original=m.routeLeases.ToggleBackpack.before
             assert(NemUI.Profiles:SetModuleOption("bags","nativeRouting",true))
             Test.combat=true; Test:Fire("PLAYER_REGEN_DISABLED")
             m:Guard(function() error("PRIVATE_BAGS_HANDLER") end)
